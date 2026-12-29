@@ -163,7 +163,7 @@ let entered = false;
 async function enter(isNew) {
   const r = await api('/phone-login');
   if (r.needsSetup) { await vault.destroy(); return location.reload(); } // set-up was interrupted before anything was saved
-  store.set('hl_token', r.token); store.set('hearth.phone', '1');
+  store.set('hl_token', r.token); store.set('hearth.last', 'phone');
   await vault.setLockAfter({ minutes: Number(store.get('hearth.lockAfter') || 5) });
   if (isNew) location.hash = '#/';
   entered = true;
@@ -200,7 +200,7 @@ window.hearthLocal = {
     await vault.unlock({ kek: await keyFrom(old, kdf) }); // checks the old one
     const next = newKdf(); await vault.changePassword({ kek: await keyFrom(fresh, next), kdf: next });
   },
-  destroy: async () => { await vault.destroy(); store.set('hl_token', null); store.set('hearth.phone', null); leave(); },
+  destroy: async () => { await vault.destroy(); store.set('hl_token', null); store.set('hearth.last', null); leave(); },
   save: async (blob, name) => (await vault.saveFile({ name, type: blob.type || 'application/octet-stream', data: await to64(blob) })).saved,
 };
 const flush = () => { const p = reply('flushed'); worker.postMessage({ flush: 1 }); return p; };

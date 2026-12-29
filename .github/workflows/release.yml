@@ -175,7 +175,7 @@ jobs:
             [ "${{ matrix.platform }}" = "darwin" ] && sudo tail -40 /Library/Logs/Hearth/*.log 2>/dev/null
             exit 1
           fi
-          head_=$($sudo_ head -c 15 "$data/hearth.db" | tr -d '\0'); [ "$head_" != "SQLite format 3" ] || { echo "::error::the database is not encrypted"; exit 1; }
+          head_=$($sudo_ head -c 15 "$data/hearth.db" | LC_ALL=C tr -d '\0'); [ "$head_" != "SQLite format 3" ] || { echo "::error::the database is not encrypted"; exit 1; }
           $sudo_ "$node" "$cli" service uninstall --copy-to "$dest" --data "$data"
           sleep 3; if curl -fs http://127.0.0.1:18484/api/status; then echo "::error::still running after uninstall"; exit 1; fi
           echo "Service install and uninstall OK"

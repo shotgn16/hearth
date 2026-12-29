@@ -42,6 +42,7 @@ const openOffline = () => offlineScreen({ back: () => home(), models: openModels
 
 // ---------------------------------------------------------------- the connect screen
 const vault = window.Capacitor?.Plugins?.HearthVault; // Hearth on this phone, with no server (phone-hearth.js)
+let onPhone = false; // is there already a Hearth here?
 const openPhone = () => { location.href = 'hearth/index.html'; };
 function home({ error = '', retry = '' } = {}) {
   stopScanner();
@@ -53,7 +54,7 @@ function home({ error = '', retry = '' } = {}) {
     ${error ? `<div class="note bad" role="alert">${esc(error)}${retry ? '<div class="row gap"><button class="btn soft" id="retry">Try again</button></div>' : ''}</div>` : ''}
     ${list.length ? `<h2>Saved</h2><ul class="list">${list.map((s) => `<li><button class="open" data-open="${esc(s.url)}"><div class="title">${esc(s.name)}</div><div class="meta">${esc(s.url)}</div></button>
       <button class="icon-btn" data-forget="${esc(s.url)}" aria-label="Remove ${esc(s.name)}">✕</button></li>`).join('')}</ul>` : ''}
-    ${vault ? `<h2>Without a server</h2><button class="btn ${list.length ? 'soft' : ''} wide" id="phone">${localStorage.getItem('hearth.phone') ? 'Open Hearth on this phone' : 'Use Hearth on this phone'}</button>
+    ${vault ? `<h2>Without a server</h2><button class="btn ${list.length ? 'soft' : ''} wide" id="phone">${onPhone ? 'Open Hearth on this phone' : 'Use Hearth on this phone'}</button>
       <p class="small muted gap">Everything is kept on this phone, encrypted, and works with no internet.</p>` : ''}
     <div id="noserver"></div>
     <h2>${list.length ? 'Add another' : 'Connect'}</h2>
@@ -138,6 +139,7 @@ function stopScanner() {
 // ---------------------------------------------------------------- start-up
 async function start() {
   const qs = new URLSearchParams(location.search);
+  onPhone = !!(await vault?.status().catch(() => null))?.exists;
   // Links that open the app: hearth://connect?url=… (handled natively and passed on as ?connect=…)
   AppPlugin?.addListener?.('appUrlOpen', ({ url }) => { const a = addressFromLink(url); if (a) connect(a); });
   if (qs.get('connect')) return connect(qs.get('connect'));
@@ -151,8 +153,8 @@ async function start() {
     sessionStorage.setItem('hearth.launchHandled', launch);
     const a = addressFromLink(launch); if (a) return connect(a);
   }
-  if (vault && localStorage.getItem('hearth.last') === 'phone' && localStorage.getItem('hearth.phone')) return openPhone();
   const last = servers.last();
+  if (onPhone && (!last || localStorage.getItem('hearth.last') === 'phone')) return openPhone();
   if (last) return connect(last.url);
   home();
 }

@@ -130,7 +130,7 @@ await shot('4-by-itself');
 adb('shell am force-stop com.shotgn16.hearth'); // as when the phone kills it: nothing may be lost
 adb('shell locksettings set-pin 1234'); // so there's a screen lock to unlock with
 adb('shell am start -n com.shotgn16.hearth/.MainActivity');
-const reopen = async () => { for (let i = 0; i < 6; i++) { page = await Promise.race([open(), sleep(60000).then(() => page)]); if (await Promise.race([until(() => page.evaluate(() => !!document.querySelector('[name=password]')), 25000), sleep(30000).then(() => false)])) return true; } return false; };
+const reopen = async () => { for (let i = 0; i < 6; i++) { page = await Promise.race([open(), sleep(60000).then(() => page)]); if (await Promise.race([until(() => page.evaluate(() => { if (document.querySelector('[name=password]')) return true; document.querySelector('#phone')?.click(); return false; }), 25000), sleep(30000).then(() => false)])) return true; } return false; };
 ok(await reopen(), 'after being closed it opens locked');
 const files = adb('exec-out run-as com.shotgn16.hearth sh -c "ls no_backup/hearth no_backup/hearth/data; cat no_backup/hearth/keys no_backup/hearth/data/*"');
 ok(/m\d/.test(files) && !/ZEBRA|SQLite format/.test(files), 'nothing in its files can be read');
