@@ -14,6 +14,7 @@ on the add-on page. That file is a shorter version of this one.
 ### Fixed
 - **Phone app, Hearth on this phone:** tapping a tab or link left an unstyled "Opening Hearth…" screen. Nothing saved on
   the phone was affected.
+- **Ask Hearth on a phone:** long suggestions made the page wider than the screen and pushed the bottom tabs out of reach.
 
 ## [1.8.0] – 2026-12-29
 

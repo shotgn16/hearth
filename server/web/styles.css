@@ -302,3 +302,7 @@ td.hc-part { color: var(--amber-ink); }
 .list.pick li.on { background: var(--green-soft); box-shadow: inset 0 0 0 1.5px var(--green); }
 .email-text { white-space: pre-wrap; font-family: var(--font); font-size: .86rem; background: var(--paper-2); padding: 12px; border-radius: 12px; max-height: 50vh; overflow: auto; }
 .list.pick { max-height: 300px; overflow: auto; }
+
+/* A long suggestion wraps rather than making the page wider than the phone (which pushes the tabs off the screen) */
+.chip { max-width: 100%; }
+.ask-main .chip { white-space: normal; text-align: center; }

@@ -130,14 +130,15 @@ console.log('Tapping through it');
 const lost = [];
 for (const tab of await page.$$eval('.tabbar a, nav a', (l) => [...new Set(l.filter((a) => a.offsetParent).map((a) => a.getAttribute('href')))])) {
   await page.click(`a[href="${tab}"]:visible`); await page.waitForTimeout(600);
-  if (!await page.$('.shell') || !page.url().endsWith(tab)) { lost.push(tab); await page.goto('http://localhost/hearth/index.html'); await shell(); }
+  if (!await page.$('.shell') || !page.url().endsWith(tab) || await page.evaluate(() => innerWidth) > 390) { lost.push(tab); await page.goto('http://localhost/hearth/index.html'); await shell(); }
 }
 await page.goto('http://localhost/hearth/'); ok(await until(async () => /hearth\/index\.html/.test(page.url()) || !!await page.$('#phone')), 'an unknown address restarts the app instead of leaving a dead screen');
 await page.goto('http://localhost/hearth/index.html'); if (!V.unlocked) await page.waitForSelector('[name=password]'); await shell();
 ok(!lost.length, `every tab opens when tapped${lost.length ? `; these don't: ${lost.join(' ')}` : ''}`);
 const more = async () => { await page.click('a[href="#/more"]:visible'); await page.waitForSelector('#view [data-go="#/settings"]'); };
-await more(); const links = await page.$$eval('#view [data-go]', (l) => l.map((x) => x.dataset.go)); let bad = 0;
-for (const l of links) { await page.click(`#view [data-go="${l}"]`); await page.waitForTimeout(400); if (!await page.$('.shell') || !page.url().endsWith(l)) bad++; await more(); }
+await more(); const links = await page.$$eval('#view [data-go]', (l) => l.map((x) => x.dataset.go)); let bad = 0; const wide = [];
+for (const l of links) { await page.click(`#view [data-go="${l}"]`); await page.waitForTimeout(400); if (!await page.$('.shell') || !page.url().endsWith(l)) bad++; const w = await page.evaluate(() => innerWidth); if (w > 390) wide.push(`${l} ${w}`); await more(); }
+ok(!wide.length, `every one fits the width of a phone ${wide.join(', ')}`);
 ok(links.length > 3 && !bad, `so does everything under More (${links.length} links${bad ? `, ${bad} lost` : ''})`);
 
 console.log('Without internet, and with it');

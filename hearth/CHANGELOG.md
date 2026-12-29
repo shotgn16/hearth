@@ -1,7 +1,8 @@
 # Changelog
 
 ## 1.8.1
-- Fixes the phone app getting stuck on "Opening Hearth…" when Hearth runs on the phone by itself. Nothing changes in the add-on
+- Fixes the phone app getting stuck on "Opening Hearth…" when Hearth runs on the phone by itself.
+- Ask Hearth: long suggestions no longer push the bottom tabs off a phone's screen
 
 ## 1.8.0 — on your phone, and encrypted
 - **Make a Home Assistant backup before updating.** Your database is encrypted the first time 1.8 starts, and older versions can't open it afterwards
