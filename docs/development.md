@@ -24,7 +24,8 @@ server/                    the server and web app (used by every kind of install
   test/                    API, CLI and module tests (npm test)
   Dockerfile               the one Docker image (Docker, desktop "Install in Docker", Home Assistant)
 desktop/                   Electron app + installers (see docs/building.md)
-mobile/                    Capacitor phone/tablet app: www/ (connect screen), android/, ios/
+mobile/                    Capacitor phone/tablet app: www/ (connect, AI models and offline screens), android/, ios/
+mobile/plugins/local-ai/   Runs AI models on the phone: llama.cpp (GGUF) and Google's LiteRT-LM (.litertlm)
 hearth/                    Home Assistant add-on: config.yaml, DOCS.md, CHANGELOG.md, translations/
 repository.yaml            Home Assistant add-on repository manifest
 tools/                     make-icons.js, set-version.js

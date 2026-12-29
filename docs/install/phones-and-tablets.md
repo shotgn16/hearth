@@ -22,6 +22,8 @@ Apple only allows apps from the App Store unless you install them yourself with 
 
 ### Option A: add Hearth to your Home Screen (no app needed, recommended)
 
+(AI models on the phone need the real app: Option B or C.)
+
 1. On the computer, open Hearth → **Settings → Phones & devices**, and switch the QR code to **Browser**.
 2. Point the iPhone's camera at the code and tap the link. Hearth opens in Safari.
 3. Tap the **Share** button → **Add to Home Screen** → **Add**.
@@ -39,7 +41,7 @@ This installs the real Hearth app using your own Apple ID. You need a Mac or Win
 5. On the iPhone: **Settings → General → VPN & Device Management** → your Apple ID → **Trust**.
 6. iOS 16 and newer: **Settings → Privacy & Security → Developer Mode → On** (the phone restarts).
 
-With a free Apple ID the app has to be refreshed every 7 days (AltStore can do it automatically over Wi-Fi). With a paid Apple Developer account it lasts a year.
+The app needs iOS 16.4 or newer. With a free Apple ID the app has to be refreshed every 7 days (AltStore can do it automatically over Wi-Fi). With a paid Apple Developer account it lasts a year.
 
 ### Option C: build it yourself with Xcode (Mac only)
 
@@ -56,6 +58,10 @@ From then on, the app opens straight into Hearth.
 **Typing the address instead:** it's shown under the QR code, e.g. `192.168.1.20:8484`.
 
 **More than one Hearth?** Tap your initial (top right) → **Switch server** to choose another, or add a new one.
+
+## AI on your phone
+
+The app can download AI models and run them on the phone, with no internet needed. See [AI on your phone](../phone-ai.md).
 
 ## Using it away from home
 

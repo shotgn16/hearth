@@ -32,6 +32,11 @@ Their own dependencies are listed in `server/package-lock.json`; each package's 
 |---|---|---|
 | [Capacitor](https://github.com/ionic-team/capacitor) (core, Android, iOS, App) | Native app shell for iPhone, iPad and Android | MIT |
 | [jsQR](https://github.com/cozmo/jsQR) 1.4.0 | Reading the connection QR code with the camera. Vendored as `mobile/www/vendor/jsQR.js`; the licence is in `jsQR-LICENSE.txt` next to it. | Apache-2.0 |
+| [llama.cpp](https://github.com/ggml-org/llama.cpp) b13759 | Running GGUF models on the phone | MIT |
+| [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM) 0.21.0 | Running Google AI Edge models on the phone | Apache-2.0 |
+| [@huggingface/jinja](https://github.com/huggingface/huggingface.js) 0.5.13 | Writing prompts in each model's chat format. Vendored in `server/web/vendor/jinja` with its licence. | MIT |
+
+AI models aren't included. You download them from Hugging Face, each under its own licence (shown in the app).
 
 ## Services Hearth can connect to
 

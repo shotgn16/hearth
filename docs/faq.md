@@ -114,8 +114,11 @@ Saved logins are encrypted with `hearth.key` in Hearth's data folder (or `HEARTH
 **Can I use it on my phone?**
 Yes — open Hearth from the sidebar of the Home Assistant app. To install it as its own app, see [Using Hearth outside the panel](home-assistant.md#using-hearth-outside-the-panel-optional-network-port).
 
+**Can the AI run on my phone?**
+Yes, in the Hearth phone app: see [AI on your phone](phone-ai.md).
+
 **Does my phone keep a copy of my finances?**
-No. Financial data is never cached on the device; only the app's own code is kept so it starts quickly.
+No. Financial data is never cached on the device; only the app's own code is kept so it starts quickly. The exception is the optional [summary for asking offline](phone-ai.md#away-from-home-or-with-no-signal) in the phone app, which is off unless you switch it on.
 
 **Does it support currencies other than GBP?**
 Amounts display in pounds today; other currencies are on the roadmap.

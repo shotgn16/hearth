@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.0 — AI on your phone
+- The **Hearth phone app** can download AI models and run them on the phone, offline: Google AI Edge and GGUF (PocketPal) models. Ask Hearth and other AI features use it when Ollama isn't available, or always if you prefer
+- **Ask offline** when Hearth can't be reached, with an optional encrypted summary on the phone (off by default)
+- Needs the 1.7.0 phone app and a port set on this add-on's Configuration tab. It doesn't work inside the Home Assistant app
+
 ## 1.6.0 — apps and installers
 - **Desktop apps** for macOS, Windows and Linux with everything included — no Node.js or anything else to install. A setup wizard offers: just this computer, this computer and your phone, a household server that starts with the computer, connecting to another Hearth, Docker, or Home Assistant
 - **Phone and tablet app** for iPhone, iPad and Android: connect once by scanning a QR code, then it opens your Hearth straight away; switch between Hearths from the menu

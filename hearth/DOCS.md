@@ -80,6 +80,8 @@ actions:
 
 ## Local AI (Ollama)
 
+The Hearth phone app can also run AI models on the phone itself, as a backup for Ollama or instead of it: see [AI on your phone](https://github.com/shotgn16/hearth/blob/main/docs/phone-ai.md). It needs the port described under *The sidebar panel* below.
+
 **Settings → Local AI** shows whether Ollama is reachable, which models are installed and loaded, and lets you choose a model for each job, the context window, how long models stay loaded, creativity, and "house rules" the assistant should follow (e.g. *We're saving for a house deposit; keep answers short*).
 
 ### Ask Hearth

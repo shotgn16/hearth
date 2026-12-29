@@ -9,6 +9,26 @@ on the add-on page. That file is a shorter version of this one.
 
 ## [Unreleased]
 
+## [1.7.0] – 2026-12-29
+
+### Added
+- **AI models on your phone.** The Hearth app for Android, iPhone and iPad can download AI models and
+  run them on the phone, with no internet needed after the download. See [AI on your phone](docs/phone-ai.md).
+  - Google AI Edge models (`.litertlm`, as in Google AI Edge Gallery) and GGUF models (as in PocketPal):
+    a suggested list with one marked **Best for this phone**, a search of Hugging Face, and importing a file.
+  - Ask Hearth and the other AI features you start yourself can use it: as a backup when Ollama isn't
+    available (the default), or always. It looks up real figures and suggestions still wait for **Confirm**.
+  - **Ask offline** when Hearth can't be reached, using an optional encrypted summary kept on the phone (off by default).
+  - On Android, Hearth can borrow the model loaded in PocketPal.
+
+### Changed
+- The iPhone and iPad app needs iOS 16.4 or newer. The phone apps are larger, because the AI engines are inside.
+- **Use local AI** is now called **Use Ollama**.
+
+### Security
+- On Android, pages from your Hearth can no longer reach the phone app's own controls, only a small set of AI
+  requests, and only from the Hearth you connected to.
+
 ## [1.6.0] – 2026-11-04
 
 Hearth 1.6 is a clean-up for publishing: it installs on Mac, Windows and Linux with a setup

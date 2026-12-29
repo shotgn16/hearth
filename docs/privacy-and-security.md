@@ -17,6 +17,7 @@ Hearth has no cloud service, no account with the developers and no telemetry. It
 | Your mailboxes (IMAP / Exchange) | Your app password, to read mail | Every 30 minutes (configurable) |
 | Microsoft (Outlook.com / 365) | Your Entra app's client ID and sign-in token, to read mail and calendars via Microsoft Graph | Mail every 30 minutes, calendar hourly |
 | Your Ollama server | Prompts containing the financial figures needed to answer | When AI features run |
+| Hugging Face (only the phone app, only if you use [AI models on the phone](phone-ai.md)) | Your search words and which model you download. Never financial data | When you search for or download a model |
 | Home Assistant | Notifications, sensor values, events, service calls | As they happen |
 | ntfy (if enabled) | Notification titles and text | As they happen |
 | Shop / PriceRunner pages | A request for the product page you added | Every price check |
@@ -32,7 +33,7 @@ If your Ollama server, Home Assistant and ntfy are on your own network, financia
 | Your password | Stored only as a salted scrypt hash. |
 | Sign-ins | Stored only as keyed hashes, so the database never holds a usable sign-in. Unused for 30 days → signed out. Changing your password signs out your other devices; **Settings → App settings & security → Sign out other devices** does it on demand. |
 | Downloaded backups | Locked with a passphrase you choose (AES-256-GCM, key stretched with scrypt). Without the passphrase they can't be opened — or recovered. |
-| Your phone or browser | Financial data is never cached on the device; only the app's own code is kept for offline start-up. |
+| Your phone or browser | Financial data is never cached on the device; only the app's own code is kept for offline start-up. The one exception is the [summary for asking offline](phone-ai.md#away-from-home-or-with-no-signal), which is off unless you switch it on in the phone app: it's encrypted, left out of phone backups, and deleted when you sign out. |
 | In transit | Through the Home Assistant panel or app, Hearth is reached over Home Assistant's own connection (HTTPS when HA uses it). Bank, Microsoft and mailbox connections use TLS with certificate checks; bank setup tokens must use HTTPS. |
 
 The encryption key is `hearth.key` in Hearth's data folder, readable only by Hearth (or the `HEARTH_SECRET_KEY` environment variable for Docker installs). A copy of `hearth.db` on its own reveals none of the secrets above. Keep the key with the database — **Home Assistant backups include both, so turn on backup encryption in Home Assistant** (Settings → System → Backups). If `hearth.key` is lost, transactions and everything else stay readable, but bank feeds and mailboxes need reconnecting.

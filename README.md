@@ -39,7 +39,7 @@ Everything stays on your own equipment — transactions, budgets, calendar copie
 | | |
 |---|---|
 | **Mac, Windows, Linux** | Download the installer from the [downloads page](https://github.com/shotgn16/hearth/releases/latest) and open it. A setup wizard runs Hearth just for you, for you and your phone, as an always-on household server, in Docker or in Home Assistant. Everything Hearth needs is included. |
-| **iPhone, iPad, Android** | The Hearth app connects to your Hearth with one QR code scan. |
+| **iPhone, iPad, Android** | The Hearth app connects to your Hearth with one QR code scan, and can run AI models on the phone. |
 | **Server without a screen** | The *Hearth Server* download installs a background service with one command. |
 | **Docker** | `docker run -d -p 8484:8484 -v ./data:/data ghcr.io/shotgn16/hearth` |
 | **Home Assistant** | Click **Add to Home Assistant** above, install **Hearth** from the add-on store, and start it. |
@@ -59,6 +59,7 @@ Then follow [Getting started](docs/getting-started.md).
 - [Unexpected costs and work expenses](docs/unexpected-and-work.md)
 - [Households: people, shared and individual budgets](docs/household.md)
 - [Local AI (Ollama)](docs/local-ai.md)
+- [AI on your phone (offline)](docs/phone-ai.md)
 - [Home Assistant integration](docs/home-assistant.md)
 - [Workflows and notifications](docs/workflows.md)
 - [Calendars and event costs](docs/calendars-and-events.md)

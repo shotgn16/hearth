@@ -4,6 +4,8 @@
 
 Hearth uses your own [Ollama](https://ollama.com) server. Prompts and your financial data go from the add-on to that server and nowhere else.
 
+No computer for Ollama, or want AI when it's off? The Hearth phone app can [run models on the phone itself](phone-ai.md).
+
 ## Setting it up
 
 1. Make sure Ollama listens on your network. On the machine running it, set `OLLAMA_HOST=0.0.0.0` (for the Linux service: `sudo systemctl edit ollama`, add `Environment="OLLAMA_HOST=0.0.0.0"` under `[Service]`, then restart).
@@ -27,7 +29,7 @@ Other settings:
 - **Context window** — 8,192 tokens suits 7–8B models on modest hardware. Raise it if your GPU has room and long conversations lose track.
 - **Keep model loaded for** — how long Ollama keeps the model in memory after a request (10 minutes by default). Longer = faster replies, more memory held.
 - **Creativity** — *Precise* for the most factual answers; *Balanced* by default.
-- **Use local AI** — the master switch. Off, Hearth works without Ollama: categorising uses your own corrections and built-in patterns, and the AI buttons (smart search, Ask AI what to cut, Describe it, AI reviews…) are hidden.
+- **Use Ollama** — the master switch. Off, Hearth works without Ollama: categorising uses your own corrections and built-in patterns, and the AI buttons (smart search, Ask AI what to cut, Describe it, AI reviews…) are hidden.
 - **House rules** — free text added to every conversation, e.g. *We're saving for a house deposit, so nudge us towards that. Keep answers very short. Sam does the food shop.*
 
 ## Ask Hearth
