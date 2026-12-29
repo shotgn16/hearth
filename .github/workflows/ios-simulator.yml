@@ -25,7 +25,8 @@ jobs:
         with: { node-version: 22 }
       - name: Prepare the app
         working-directory: mobile
-        run: (cd ../server && npm ci --omit=dev) && npm ci && npm run sync -- ios
+        # Without the AI engines: llama.cpp has no version for the simulator (release.yml builds the app with them)
+        run: (cd ../server && npm ci --omit=dev) && npm ci && npm uninstall hearth-local-ai && npm run sync -- ios
       - name: Run it
         run: bash mobile/test/device/ios-simulator.sh
       - name: Result

@@ -193,6 +193,18 @@ function meSheet() {
 }
 
 // ---------- auth ----------
+// A new, empty Hearth can start from a backup file
+function restoreSheet() {
+  const { el, close } = sheet(`<h2>Restore a backup</h2><p class="muted">A <code>.hearth</code> file from Hearth 1.8 or newer. Afterwards, sign in with the email and password you used before.</p>
+    <form><label class="f"><span>Backup file</span><input type="file" name="file" required></label><label class="f"><span>Its passphrase</span><input type="password" name="passphrase" required autocomplete="off"></label>
+    <div class="row end"><button class="btn">Restore</button></div></form>`);
+  el.querySelector('form').onsubmit = async (e) => {
+    e.preventDefault(); const b = e.target.querySelector('button'); b.disabled = true; b.textContent = 'Restoring…';
+    try { await api('/restore', { method: 'POST', body: { file: await e.target.file.files[0].text(), passphrase: e.target.passphrase.value } }); close(); toast('Everything is back. Sign in to continue.'); authScreen(); }
+    catch (err) { fail(err); b.disabled = false; b.textContent = 'Restore'; }
+  };
+}
+
 async function authScreen() {
   const { needsSetup, ha_user } = await api('/status');
   // Opened from the Home Assistant sidebar: sign in automatically if this HA user is already linked
@@ -208,7 +220,9 @@ async function authScreen() {
       <label class="f"><span>Your name</span><input type="text" name="name" required autocomplete="name" value="${esc(ha_user?.name || '')}"></label>` : ''}
       <label class="f"><span>Email</span><input type="email" name="email" required autocomplete="email"></label>
       <label class="f"><span>Password${needsSetup ? ' (8+ characters)' : ''}</span><input type="password" name="password" required minlength="${needsSetup ? 8 : 1}" autocomplete="${needsSetup ? 'new-password' : 'current-password'}"></label>
-      <button class="btn" style="width:100%">${needsSetup ? 'Create household' : 'Sign in'}</button></form></div>`;
+      <button class="btn" style="width:100%">${needsSetup ? 'Create household' : 'Sign in'}</button></form>
+    ${needsSetup ? '<p style="margin-top:16px"><button class="btn soft" id="restore" style="width:100%">Restore a backup instead</button></p>' : ''}</div>`;
+  $('#restore')?.addEventListener('click', restoreSheet);
   $('#af').onsubmit = async (e) => {
     e.preventDefault();
     const btn = e.target.querySelector('button'); const label = btn.textContent;

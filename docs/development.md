@@ -25,6 +25,8 @@ server/                    the server and web app (used by every kind of install
   Dockerfile               the one Docker image (Docker, desktop "Install in Docker", Home Assistant)
 desktop/                   Electron app + installers (see docs/building.md)
 mobile/                    Capacitor phone/tablet app: www/ (connect, AI models and offline screens), android/, ios/
+mobile/phone-server/       Runs server/src inside the phone app (a web worker, SQLite in WebAssembly, small stand-ins for Node)
+mobile/plugins/vault/      The phone's encrypted storage, fingerprint/face unlock and internet access for it
 mobile/plugins/local-ai/   Runs AI models on the phone: llama.cpp (GGUF) and Google's LiteRT-LM (.litertlm)
 hearth/                    Home Assistant add-on: config.yaml, DOCS.md, CHANGELOG.md, translations/
 repository.yaml            Home Assistant add-on repository manifest

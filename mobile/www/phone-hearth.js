@@ -159,12 +159,14 @@ async function openHearth(opened) {
   try { await startWorker(opened); enter(); } catch (e) { screen(`<h1>Hearth couldn't open</h1><p>${esc(e.message)}</p><button class="btn" id="again">Try again</button>`); $('#again').onclick = () => location.reload(); }
 }
 
+let entered = false;
 async function enter(isNew) {
   const r = await api('/phone-login');
   if (r.needsSetup) { await vault.destroy(); return location.reload(); } // set-up was interrupted before anything was saved
   store.set('hl_token', r.token); store.set('hearth.phone', '1');
   await vault.setLockAfter({ minutes: Number(store.get('hearth.lockAfter') || 5) });
   if (isNew) location.hash = '#/';
+  entered = true;
   window.hearthPhone = modelPort();
   await import('/hearth/js/app.js');
 }
@@ -214,7 +216,7 @@ document.addEventListener('click', (e) => { const a = e.target.closest?.('a[href
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState === 'hidden') return void worker.postMessage({ flush: 1 });
   const s = await vault.status().catch(() => null); // the phone locks Hearth after a while away
-  if (s && !s.unlocked && window.hearthPhone !== undefined) location.reload();
+  if (s && !s.unlocked && entered) location.reload();
 });
 
 // ---------------------------------------------------------------- go

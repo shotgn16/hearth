@@ -26,9 +26,12 @@ If your Ollama server, Home Assistant and ntfy are on your own network, financia
 
 ## Encryption
 
+This is for Hearth on a computer or server. For the phone app by itself, see [Hearth on your phone](on-this-phone.md#how-its-protected).
+
 | What | How it's protected |
 |---|---|
-| Bank feed access (SimpleFIN / Synci), mailbox passwords, Microsoft sign-in tokens, Home Assistant and ntfy tokens, calendar logins | Encrypted with AES-256-GCM before they're saved. They're never sent back to the browser — screens show `••••••`. |
+| The whole database: accounts, transactions, budgets, notes, conversations | The file `hearth.db` is encrypted (ChaCha20-Poly1305 with a 256-bit key). Databases from before 1.8 are encrypted the first time 1.8 starts. |
+| Bank feed access (SimpleFIN / Synci), mailbox passwords, Microsoft sign-in tokens, Home Assistant and ntfy tokens, calendar logins | Encrypted a second time, with AES-256-GCM, inside the database. They're never sent back to the browser — screens show `••••••`. |
 | Receipt PDFs and pictures | Stored encrypted; decrypted only when you open one. They open in a sandbox, and anything that isn't a PDF or picture downloads instead of opening. |
 | Your password | Stored only as a salted scrypt hash. |
 | Sign-ins | Stored only as keyed hashes, so the database never holds a usable sign-in. Unused for 30 days → signed out. Changing your password signs out your other devices; **Settings → App settings & security → Sign out other devices** does it on demand. |
@@ -36,9 +39,11 @@ If your Ollama server, Home Assistant and ntfy are on your own network, financia
 | Your phone or browser | Financial data is never cached on the device; only the app's own code is kept for offline start-up. The one exception is the [summary for asking offline](phone-ai.md#away-from-home-or-with-no-signal), which is off unless you switch it on in the phone app: it's encrypted, left out of phone backups, and deleted when you sign out. |
 | In transit | Through the Home Assistant panel or app, Hearth is reached over Home Assistant's own connection (HTTPS when HA uses it). Bank, Microsoft and mailbox connections use TLS with certificate checks; bank setup tokens must use HTTPS. |
 
-The encryption key is `hearth.key` in Hearth's data folder, readable only by Hearth (or the `HEARTH_SECRET_KEY` environment variable for Docker installs). A copy of `hearth.db` on its own reveals none of the secrets above. Keep the key with the database — **Home Assistant backups include both, so turn on backup encryption in Home Assistant** (Settings → System → Backups). If `hearth.key` is lost, transactions and everything else stay readable, but bank feeds and mailboxes need reconnecting.
+The encryption key is `hearth.key` in Hearth's data folder, readable only by Hearth (or the `HEARTH_SECRET_KEY` environment variable for Docker installs). A copy of `hearth.db` on its own can't be read.
 
-Transactions, budgets and notes themselves are not encrypted field-by-field: Hearth needs to search, sort and add them up. They're protected by staying on your own server, by Home Assistant's backup encryption, and by the sign-in rules below.
+**Keep the key with the database: without `hearth.key`, nothing in `hearth.db` can be recovered.** Home Assistant backups include both, so turn on backup encryption in Home Assistant (Settings → System → Backups).
+
+Because Hearth has to start by itself, the key is stored on the same computer. So this protects a copied or leaked database file, but not against someone who can read the whole disk. For that, use your computer's own disk encryption (FileVault, BitLocker or LUKS).
 
 ## Sign-in and access
 
@@ -53,7 +58,7 @@ Transactions, budgets and notes themselves are not encrypted field-by-field: Hea
 
 - **Add-on:** included in Home Assistant backups (with `hearth.key`, so turn on HA backup encryption). Hearth flushes its database to disk just before each backup. To restore, restore the add-on from the HA backup.
 - **Docker:** back up the whole `data` folder, including `hearth.key` — or set `HEARTH_SECRET_KEY` and keep that value somewhere safe.
-- **Any install:** **Settings → Your data → Download encrypted backup** saves a `.hearth` file locked with your passphrase (8+ characters): accounts, transactions, categories, tags, people, budgets, goals, workflows, events, notes, regular payments, email receipt details, price watches, year-planner cells and saved views. It leaves out bank, mailbox and calendar connections, settings, AI conversations and receipt files, and there's no in-app restore yet — it's a portable copy for safekeeping. **Export all transactions (CSV)** gives an unencrypted spreadsheet copy — keep it private.
+- **Any install:** **Settings → Your data → Download encrypted backup** saves a `.hearth` file locked with your passphrase (8+ characters), by an admin. It holds everything, including saved logins and receipts. Restore it into a new Hearth on a [phone](on-this-phone.md), or on an empty server from its first screen. **Export all transactions (CSV)** gives an unencrypted spreadsheet copy — keep it private.
 
 ## Financial advice
 

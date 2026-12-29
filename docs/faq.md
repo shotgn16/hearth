@@ -109,10 +109,16 @@ Check the entity shows events in HA's own Calendar view, then press **Sync** in 
 ## General
 
 **A bank connection or mailbox stops working after restoring or moving Hearth.**
-Saved logins are encrypted with `hearth.key` in Hearth's data folder (or `HEARTH_SECRET_KEY`). If the database was restored without that key, the log says *A stored secret could not be decrypted* — reconnect the bank feeds and mailboxes, or restore the matching key. Transactions and everything else are unaffected.
+Saved logins and the whole database are encrypted with `hearth.key` in Hearth's data folder (or `HEARTH_SECRET_KEY`). Restore the matching key from the same backup.
 
 **Can I use it on my phone?**
 Yes — open Hearth from the sidebar of the Home Assistant app. To install it as its own app, see [Using Hearth outside the panel](home-assistant.md#using-hearth-outside-the-panel-optional-network-port).
+
+**Can I use Hearth with no server at all?**
+Yes: the phone app can [run by itself](on-this-phone.md), and on a computer the desktop app has **Just me, on this computer**.
+
+**"hearth.key is missing" or "can't be opened with this hearth.key".**
+The database is encrypted and needs the key it was saved with. Put back the `hearth.key` from the same backup as `hearth.db`.
 
 **Can the AI run on my phone?**
 Yes, in the Hearth phone app: see [AI on your phone](phone-ai.md).

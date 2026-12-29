@@ -52,6 +52,8 @@ Keep Hearth on the screen while it writes. iPhones pause AI work when you switch
 
 ## Away from home, or with no signal
 
+(If you use [Hearth on this phone](on-this-phone.md), everything is already there. This is for when you connect to a server.)
+
 Hearth's data is on your server, so without a connection to it the phone can't see your money. Switch on **Keep a summary on this phone** (AI models) and Hearth leaves a short summary there each time you open it: balances, this month's spending by category, budgets, goals, bills, upcoming events and the forecast.
 
 When Hearth can't be reached, the app offers **Ask offline**. Answers come from the phone's model and that summary, and the screen shows when the summary was saved. Offline chats aren't kept, and nothing in Hearth can be changed from there.

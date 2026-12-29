@@ -9,6 +9,23 @@ on the add-on page. That file is a shorter version of this one.
 
 ## [Unreleased]
 
+## [1.8.0] – 2026-12-29
+
+### Added
+- **Hearth on your phone, with no server.** The Android, iPhone and iPad app can run all of Hearth by itself, with
+  no internet needed. Start fresh, copy everything from your Hearth server, or restore a backup.
+  See [Hearth on your phone](docs/on-this-phone.md).
+  - Everything on the phone is encrypted with AES-256, and opened with your password, fingerprint, face or screen lock.
+  - Bank sync, Outlook, calendars and price checks run while Hearth is open and online.
+  - Ask Hearth uses the AI model on the phone.
+- **Backups can be restored** into an empty Hearth. They now hold everything, including receipts and saved logins, so only
+  an admin can make them. Backups from before 1.8 can't be restored this way: make a new one.
+
+### Security
+- **The whole database is now encrypted** on servers and desktops, not only saved logins and receipts. Existing databases
+  are encrypted the first time 1.8 starts. **Keep `hearth.key` with `hearth.db`: without it the data can't be opened.**
+  After updating, versions before 1.8 can't open the database, so back up first if you might go back.
+
 ## [1.7.0] – 2026-12-29
 
 ### Added

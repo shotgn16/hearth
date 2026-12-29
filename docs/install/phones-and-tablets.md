@@ -2,9 +2,9 @@
 
 [← Installing Hearth](README.md)
 
-The Hearth app for Android, iPhone and iPad connects to **your own Hearth**, whether it runs in the desktop app, on a household server, in Docker or in Home Assistant. Your money stays on that computer; the app shows it.
+The Hearth app for Android, iPhone and iPad can run Hearth **by itself, with no server** ([how that works](../on-this-phone.md)), or connect to **your own Hearth** in the desktop app, on a household server, in Docker or in Home Assistant.
 
-**Before you start:** Hearth needs to be running somewhere phones can reach. In the desktop app that's **This computer and my phone** or **Our household server**. A **Just me** setup is private to the computer, so phones can't reach it. Change it from the Hearth menu → **Change setup…**.
+**To connect to a server:** Hearth needs to be running somewhere phones can reach. In the desktop app that's **This computer and my phone** or **Our household server**. A **Just me** setup is private to the computer, so phones can't reach it. Change it from the Hearth menu → **Change setup…**.
 
 ## Android (phones and tablets)
 
@@ -22,7 +22,7 @@ Apple only allows apps from the App Store unless you install them yourself with 
 
 ### Option A: add Hearth to your Home Screen (no app needed, recommended)
 
-(AI models on the phone need the real app: Option B or C.)
+(Running with no server, and AI models on the phone, need the real app: Option B or C.)
 
 1. On the computer, open Hearth → **Settings → Phones & devices**, and switch the QR code to **Browser**.
 2. Point the iPhone's camera at the code and tap the link. Hearth opens in Safari.

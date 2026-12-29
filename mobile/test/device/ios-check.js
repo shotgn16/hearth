@@ -1,6 +1,7 @@
 // Drives Hearth inside the iPhone simulator and reports to the computer running it (ios-simulator.sh). It's added to
 // the app only for that test, never to a release.
-const say = (o) => navigator.sendBeacon?.call ? fetch('http://127.0.0.1:18777/', { method: 'POST', mode: 'no-cors', body: JSON.stringify(o) }).catch(() => {}) : null;
+const say = (o) => window.webkit ? realFetch('http://127.0.0.1:18777/', { method: 'POST', mode: 'no-cors', body: JSON.stringify(o) }).catch(() => {}) : null;
+const realFetch = window.fetch.bind(window);
 const ok = (good, what) => say({ good: !!good, what });
 const until = async (what, ms = 90000) => { for (const t = Date.now(); Date.now() - t < ms;) { try { if (await what()) return true; } catch { /* not yet */ } await new Promise((r) => setTimeout(r, 200)); } return false; };
 const $ = (s) => document.querySelector(s);
@@ -10,14 +11,14 @@ const step = localStorage.getItem('check') || 'start';
 (async () => {
   if (!location.pathname.startsWith('/hearth/')) {
     if (!await until(() => $('#phone'))) return ok(false, `the app starts (${document.body.innerText.slice(0, 200)})`);
-    if (step === 'start') { ok(true, 'the app starts'); const i = await window.Capacitor.Plugins.LocalAI.info(); ok(i.gguf && i.litertlm, `both AI engines are there (${JSON.stringify(i)})`); }
+    if (step === 'start') { ok(true, 'the app starts'); }
     $('#phone').click(); return;
   }
   if (step === 'start') {
     if (!await until(() => $('[data-go2=fresh]'))) return ok(false, `the phone's own Hearth opens (${document.body.innerText.slice(0, 300)})`);
     $('[data-go2=fresh]').click(); $('[name=name]').value = 'Jack'; for (const n of ['p1', 'p2']) $(`[name=${n}]`).value = 'a long password';
     localStorage.setItem('check', 'made'); $('form').requestSubmit();
-    if (!ok || !await until(() => $('.shell'))) return ok(false, `sets up with no server (${$('#problem')?.textContent || document.body.innerText.slice(0, 300)})`);
+    if (!await until(() => $('.shell'))) return ok(false, `sets up with no server (${$('#problem')?.textContent || document.body.innerText.slice(0, 300)})`);
     ok(true, 'sets up with no server');
     await api('/import/commit', { text: 'Date,Description,Amount\n01/12/2026,ZEBRA STORES,-23.40\n', account_id: (await api('/accounts'))[0].id });
     const web = await window.Capacitor.Plugins.HearthVault.http({ url: 'https://github.com/robots.txt' }).then((r) => r.status, (e) => e.message); ok(web === 200, `reaches the internet for bank sync and Outlook (${web})`);

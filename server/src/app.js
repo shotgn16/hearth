@@ -1,6 +1,6 @@
 // Builds the Hearth web server: security headers, the API (from the feature modules) and the web app.
 const express = require('express');
-const { db } = require('./core/db');
+const { db, q } = require('./core/db');
 const auth = require('./core/auth');
 const { securityHeaders } = require('./core/security');
 const { mountWeb } = require('./core/web');
@@ -9,6 +9,9 @@ function createApp({ modules = require('./modules') } = {}) {
   const app = express();
   app.disable('x-powered-by');
   app.use(securityHeaders);
+  // A backup holds every receipt, so it can be large. Only an empty Hearth accepts one.
+  const big = express.json({ limit: '1gb' });
+  app.use('/api/restore', (req, res, next) => (q.get('SELECT 1 FROM users LIMIT 1') ? next() : big(req, res, next)));
   app.use(express.json({ limit: '60mb' }));
   app.use(express.text({ limit: '60mb', type: ['text/*', 'application/x-ofx'] }));
 

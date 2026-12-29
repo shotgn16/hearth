@@ -13,6 +13,7 @@ Hearth includes or depends on the following third-party components.
 | [node-ical](https://github.com/jens-maus/node-ical) | Reading iCal calendar links | Apache-2.0 |
 | [unpdf](https://github.com/unjs/unpdf) | Reading PDF receipts and bills | MIT |
 | [httpntlm](https://github.com/SamDecrock/node-http-ntlm) | Signing in to on-premises Exchange (EWS) | MIT |
+| [better-sqlite3-multiple-ciphers](https://github.com/m4heshd/better-sqlite3-multiple-ciphers) (with [SQLite3 Multiple Ciphers](https://github.com/utelle/SQLite3MultipleCiphers)) | The encrypted database | MIT |
 | [node-qrcode](https://github.com/soldair/node-qrcode) | QR codes for connecting phones | MIT |
 
 Their own dependencies are listed in `server/package-lock.json`; each package's licence is in its folder under `node_modules`.
@@ -32,6 +33,9 @@ Their own dependencies are listed in `server/package-lock.json`; each package's 
 |---|---|---|
 | [Capacitor](https://github.com/ionic-team/capacitor) (core, Android, iOS, App) | Native app shell for iPhone, iPad and Android | MIT |
 | [jsQR](https://github.com/cozmo/jsQR) 1.4.0 | Reading the connection QR code with the camera. Vendored as `mobile/www/vendor/jsQR.js`; the licence is in `jsQR-LICENSE.txt` next to it. | Apache-2.0 |
+| [SQLite](https://sqlite.org) (WebAssembly build) | The database, when Hearth runs on the phone by itself | Public domain / Apache-2.0 |
+| [@noble/ciphers, hashes, curves](https://github.com/paulmillr/noble-hashes) | Encryption inside the phone app | MIT |
+| [Capacitor](https://github.com/ionic-team/capacitor) and the server's packages above | Also bundled into the phone app | see above |
 | [llama.cpp](https://github.com/ggml-org/llama.cpp) b13759 | Running GGUF models on the phone | MIT |
 | [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM) 0.21.0 | Running Google AI Edge models on the phone | Apache-2.0 |
 | [@huggingface/jinja](https://github.com/huggingface/huggingface.js) 0.5.13 | Writing prompts in each model's chat format. Vendored in `server/web/vendor/jinja` with its licence. | MIT |

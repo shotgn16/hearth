@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.0 — on your phone, and encrypted
+- **Make a Home Assistant backup before updating.** Your database is encrypted the first time 1.8 starts, and older versions can't open it afterwards
+- **The whole database is now encrypted**, not only logins and receipts. The key is `hearth.key`, which Home Assistant backups include
+- **The Hearth phone app can run by itself with no server**, encrypted and offline. It can copy everything from here: set a port on the Configuration tab, then choose **Copy from my Hearth server** in the app
+- Backups hold everything and can be restored into an empty Hearth
+
 ## 1.7.0 — AI on your phone
 - The **Hearth phone app** can download AI models and run them on the phone, offline: Google AI Edge and GGUF (PocketPal) models. Ask Hearth and other AI features use it when Ollama isn't available, or always if you prefer
 - **Ask offline** when Hearth can't be reached, with an optional encrypted summary on the phone (off by default)
