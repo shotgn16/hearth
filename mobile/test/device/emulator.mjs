@@ -39,7 +39,8 @@ const open = async () => (await device.webView({ pkg: 'com.shotgn16.hearth' }, {
 let page = await open();
 const shot = async (n) => { if (SHOTS) writeFileSync(`${SHOTS}/${n}.png`, await device.screenshot()); };
 const until = async (what, ms = 60000) => { for (const t = Date.now(); Date.now() - t < ms; await sleep(500)) { try { if (await what()) return true; } catch { /* the page is changing */ } } return false; };
-const inApp = (src, a) => page.evaluate(async ([s, x]) => { const m = await import('/local-ai.js'); return new Function('m', 'a', `return (async () => { ${s} })();`)(m, x); }, [src, a]);
+// (as one piece of source: the app's own pages don't allow code made from text)
+const inApp = (src, a) => page.evaluate(`(async (a) => { const m = await import('/local-ai.js'); ${src} })(${JSON.stringify(a ?? null)})`);
 const tap = (sel) => page.evaluate((s) => document.querySelector(s).click(), sel); // (Playwright misjudges an emulator web view's visible area)
 
 console.log('Start');
