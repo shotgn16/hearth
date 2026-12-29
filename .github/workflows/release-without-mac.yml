@@ -1,0 +1,76 @@
+name: Release without the Mac app
+
+# For when GitHub has no free Mac for hours: publishes what a Release run has already built, minus the Mac app.
+# Actions → Release without the Mac app → Run workflow, with the number from the Release run's address.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id: { description: "Number of the Release run to publish from", required: true }
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN: ${{ inputs.run_id }}
+      # The certificate of Hearth's own Android key: phones only accept updates signed with it
+      CERT: 26260caf98e3f99e4d0403cd20e6fe319b2e230cbd25d9a2be267aa8ab763cf5
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Every other build in that run passed
+        run: |
+          gh run view "$RUN" --json workflowName,headSha,jobs > run.json
+          [ "$(jq -r .workflowName run.json)" = Release ]
+          [ "$(jq '[.jobs[] | select(.name | test("^(check|android|ios|desktop .(ubuntu|windows).*|images / manifest)")) | select(.conclusion == "success")] | length' run.json)" = 6 ] || { jq -r '.jobs[] | "\(.name): \(.conclusion)"' run.json; echo "::error::Something other than the Mac app didn't build"; exit 1; }
+          sha=$(jq -r .headSha run.json); git merge-base --is-ancestor "$sha" origin/main
+          git checkout -q "$sha"
+          echo "SHA=$sha" >> "$GITHUB_ENV"; echo "VERSION=$(node -p "require('./server/package.json').version")" >> "$GITHUB_ENV"
+      - name: Collect files
+        run: |
+          mkdir files; for a in android ios desktop-linux desktop-win32; do gh run download "$RUN" -n $a -D "dl/$a"; cp dl/$a/* files/; done; cd files
+          for f in "Hearth-$VERSION-Windows-x64-Setup.exe" "Hearth-$VERSION-Linux-amd64.deb" "Hearth-$VERSION-Linux-x86_64.AppImage" \
+                   "Hearth-$VERSION-Android.apk" "Hearth-$VERSION-iPhone-iPad-unsigned.ipa" "Hearth-Server-$VERSION-Linux-x64.tar.gz" latest.yml latest-linux.yml; do
+            [ -f "$f" ] || { echo "::error::$f is missing"; exit 1; }
+          done
+          signer="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"
+          "$signer" verify --print-certs "Hearth-$VERSION-Android.apk" | tee ../cert.txt
+          grep -q "SHA-256 digest: $CERT" ../cert.txt || { echo "::error::The Android app isn't signed with Hearth's own key"; exit 1; }
+          sha256sum $(ls | grep -v -e '\.blockmap$' -e '\.yml$') > SHA256SUMS.txt
+          ls -la
+      - name: Release notes from CHANGELOG.md
+        run: |
+          awk -v v="$VERSION" '
+            $0 ~ "^## \\[" v "\\]" {f=1; next}
+            f && /^## \[/ {exit}
+            f {print}
+          ' CHANGELOG.md > notes.md
+          test -s notes.md
+          cat >> notes.md <<'MD'
+
+          ### Downloads
+          | You have | Download |
+          |---|---|
+          | Windows 10/11 | `…-Windows-x64-Setup.exe` |
+          | Ubuntu, Debian, Mint, Raspberry Pi OS | `…-Linux-amd64.deb` (or `arm64`) |
+          | Fedora, openSUSE, RHEL | `…-Linux-x86_64.rpm` (or `aarch64`) |
+          | Other Linux | `…-Linux-x86_64.AppImage` (or `arm64`) |
+          | A server without a screen | `Hearth-Server-…-Linux-x64.tar.gz` (also `Linux-arm64`, `Windows-x64.zip`), then `./hearth-server service install` |
+          | Android | `…-Android.apk` |
+          | iPhone / iPad | `…-iPhone-iPad-unsigned.ipa` (sideload) |
+          | Docker | `docker run -d -p 8484:8484 -v hearth-data:/data ghcr.io/shotgn16/hearth:latest` |
+          | Home Assistant | add the repository `https://github.com/shotgn16/hearth` |
+
+          There's no Mac download in this version: Macs can stay on the version before.
+
+          The installers aren't signed yet: on Windows, **More info → Run anyway**.
+          Check a download with `SHA256SUMS.txt`.
+
+          Step-by-step guides: [docs/install](https://github.com/shotgn16/hearth/tree/main/docs/install)
+          MD
+      - name: Create release
+        run: gh release create "v$VERSION" files/* --target "$SHA" --title "Hearth v$VERSION" --notes-file notes.md --latest
