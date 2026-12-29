@@ -1,7 +1,7 @@
 {
   "name": "hearth-mobile",
   "version": "1.6.0",
-  "description": "Hearth phone and tablet app (iPhone, iPad, Android) \u2014 connects to your own Hearth",
+  "description": "Hearth phone and tablet app (iPhone, iPad, Android) — connects to your own Hearth",
   "private": true,
   "license": "MIT",
   "scripts": {
@@ -17,7 +17,8 @@
     "@capacitor/android": "8.6.0",
     "@capacitor/app": "8.1.2",
     "@capacitor/core": "8.6.0",
-    "@capacitor/ios": "8.6.0"
+    "@capacitor/ios": "8.6.0",
+    "hearth-local-ai": "file:plugins/local-ai"
   },
   "devDependencies": {
     "@capacitor/assets": "^3.0.5",

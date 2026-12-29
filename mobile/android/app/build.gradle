@@ -35,6 +35,13 @@ android {
             }
         }
     }
+    packagingOptions {
+        jniLibs {
+            // llama.cpp looks for its processor-specific libraries as files, so Android has to unpack them.
+            useLegacyPackaging = true
+            pickFirsts += ['**/libc++_shared.so']
+        }
+    }
     buildTypes {
         release {
             if (System.getenv("ANDROID_KEYSTORE")) signingConfig signingConfigs.release
