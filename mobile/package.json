@@ -5,24 +5,38 @@
   "private": true,
   "license": "MIT",
   "scripts": {
-    "vendor": "node scripts/vendor.mjs",
+    "vendor": "node scripts/vendor.mjs && node phone-server/build.mjs",
     "test": "node --test --test-reporter=spec \"test/**/*.test.mjs\"",
     "sync": "npm run vendor && cap sync",
     "icons": "capacitor-assets generate --iconBackgroundColor '#1f2e28' --iconBackgroundColorDark '#141c19' --splashBackgroundColor '#1f2e28' --splashBackgroundColorDark '#141c19' --android --ios",
     "android:apk": "npm run sync -- android && cd android && ./gradlew assembleRelease",
     "android:open": "npm run sync -- android && cap open android",
-    "ios:open": "npm run sync -- ios && cap open ios"
+    "ios:open": "npm run sync -- ios && cap open ios",
+    "test:storage": "bash test/native/run.sh"
   },
   "dependencies": {
     "@capacitor/android": "8.6.0",
     "@capacitor/app": "8.1.2",
     "@capacitor/core": "8.6.0",
     "@capacitor/ios": "8.6.0",
-    "hearth-local-ai": "file:plugins/local-ai"
+    "hearth-local-ai": "file:plugins/local-ai",
+    "hearth-vault": "file:plugins/vault"
   },
   "devDependencies": {
     "@capacitor/assets": "^3.0.5",
     "@capacitor/cli": "8.6.0",
-    "jsqr": "1.4.0"
+    "@noble/ciphers": "^2.5.0",
+    "@noble/curves": "^2.5.2",
+    "@noble/hashes": "^2.5.1",
+    "@sqlite.org/sqlite-wasm": "^3.55.0-build1",
+    "buffer": "^6.0.3",
+    "esbuild": "^0.28.2",
+    "events": "^3.3.0",
+    "jsqr": "1.4.0",
+    "path-browserify": "^1.0.1",
+    "punycode": "^2.3.1",
+    "stream-browserify": "^3.0.0",
+    "string_decoder": "^1.4.0",
+    "util": "^0.12.5"
   }
 }

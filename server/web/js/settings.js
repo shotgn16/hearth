@@ -1,10 +1,11 @@
 import { state, api, esc, fmt, niceDate, relDay, sheet, toast, fail, on, opts, icons, loadRefs, token, iso } from './core.js';
 import { renderDevices } from './devices.js';
+import { renderThisPhone } from './this-phone.js';
 import { inApp, phone, active, modelName, openModels, withPhone } from './phone-ai.js';
 
 const SECTIONS = [
   ['people', 'People & household', 'Add your partner or family, and people you spend on'],
-  ['devices', 'Phones & devices', 'Use Hearth on your phone and other computers'],
+  window.hearthLocal ? ['devices', 'This phone', 'Unlocking, password and what\'s stored here'] : ['devices', 'Phones & devices', 'Use Hearth on your phone and other computers'],
   ['banks', 'Bank connections', 'Synci, superFin, SimpleFIN and other bank feeds'],
   ['import', 'Import statements', 'CSV, OFX or QIF files from any bank — years of history'],
   ['categories', 'Categories & tags', 'Names, colours and icons'],
@@ -24,7 +25,7 @@ export async function renderSettings(el, parts) {
     return;
   }
   document.querySelector('.topbar h1').textContent = SECTIONS.find((x) => x[0] === s)?.[1] || 'Settings';
-  return ({ devices: renderDevices, email: emailSettings, people, banks, import: importer, categories, workflows, calendars, integrations, data, ai: aiSettings, app: appSettings })[s]?.(el);
+  return ({ devices: window.hearthLocal ? renderThisPhone : renderDevices, email: emailSettings, people, banks, import: importer, categories, workflows, calendars, integrations, data, ai: aiSettings, app: appSettings })[s]?.(el);
 }
 
 // ---------- people ----------
@@ -50,7 +51,7 @@ async function people(el) {
   on(el, 'click', '[data-edituser]', (e, b) => {
     const u = state.users.find((x) => x.id === Number(b.dataset.edituser));
     const { el: s, close } = sheet(`<h2>${esc(u.name)}</h2><form class="kv"><label class="f"><span>Name</span><input type="text" name="name" value="${esc(u.name)}"></label><label class="f"><span>Colour</span><input type="color" name="color" value="${u.color}"></label>
-      <label class="f" style="grid-column:1/-1"><span>New password (leave blank to keep)</span><input type="password" name="password" minlength="8"></label>
+      ${window.hearthLocal ? '' : '<label class="f" style="grid-column:1/-1"><span>New password (leave blank to keep)</span><input type="password" name="password" minlength="8"></label>'}
       <div class="row" style="grid-column:1/-1">${admin && u.id !== state.me.user.id ? '<button type="button" class="btn ghost" data-del>Remove user</button>' : ''}<span class="spacer"></span><button class="btn">Save</button></div></form>`);
     s.querySelector('[data-del]')?.addEventListener('click', async () => { if (confirm(`Remove ${u.name}? Their transactions stay.`)) { await api(`/users/${u.id}`, { method: 'DELETE' }); close(); people(el); } });
     s.querySelector('form').onsubmit = async (x) => { x.preventDefault(); const d = Object.fromEntries(new FormData(x.target)); if (!d.password) delete d.password; await api(`/users/${u.id}`, { method: 'PATCH', body: d }); close(); toast('Saved'); people(el); };
@@ -507,11 +508,12 @@ function onPhoneCard() {
 async function aiSettings(el) {
   const s = await api('/settings');
   const o = s.ollama || {};
+  const ollamaOn = o.enabled ?? !window.hearthLocal; // Hearth on a phone by itself starts without Ollama
   el.innerHTML = `<div class="surface pad settings-group" id="aist"><span class="muted">Checking Ollama…</span></div>
     ${onPhoneCard()}
     <form id="af">
     <div class="settings-group surface pad"><h3>Connection</h3><div class="kv">
-      <label class="row" style="grid-column:1/-1"><label class="switch"><input type="checkbox" name="enabled" ${o.enabled !== false ? 'checked' : ''}><i></i></label> Use Ollama</label>
+      <label class="row" style="grid-column:1/-1"><label class="switch"><input type="checkbox" name="enabled" ${ollamaOn ? 'checked' : ''}><i></i></label> Use Ollama</label>
       <label class="f" style="grid-column:1/-1"><span>Ollama address</span><input type="text" name="url" value="${esc(o.url || '')}" placeholder="http://homeassistant.local:11434"></label>
     </div></div>
     <div class="settings-group surface pad"><h3>Models</h3><p class="muted small">Pick a model for each job. Leave a box empty to use the default — background jobs then use the chat model.</p><div class="kv">
@@ -530,7 +532,7 @@ async function aiSettings(el) {
     <div class="settings-group"><h3>Recent AI activity</h3><div class="surface"><ul class="list" id="ailog"><li class="muted">Loading…</li></ul></div></div>`;
   const status = el.querySelector('#aist');
   el.querySelector('[data-models-screen]')?.addEventListener('click', openModels);
-  api('/ai/models').then((m) => {
+  (ollamaOn ? api('/ai/models') : Promise.reject(new Error(window.hearthLocal ? 'Hearth uses the model on this phone. Switch Ollama on below if you have it on a computer at home.' : 'Switch it on below to use it.'))).then((m) => {
     const names = m.models.map((x) => x.name);
     status.innerHTML = `<b>Connected to Ollama${m.version ? ` ${esc(m.version)}` : ''}</b> at ${esc(m.current.url)}<div class="muted small" style="margin-top:4px">${names.length} models installed${m.running.length ? ` · loaded now: ${m.running.map((r) => esc(r.name)).join(', ')}` : ' · none loaded right now'}</div>`;
     el.querySelectorAll('[data-models]').forEach((sel) => {
@@ -538,7 +540,7 @@ async function aiSettings(el) {
       sel.innerHTML = `<option value="">${sel.dataset.allowNone !== undefined ? 'None (hide receipt scanning)' : 'Default'}</option>${m.models.map((x) => `<option value="${esc(x.name)}" ${x.name === cur ? 'selected' : ''}>${esc(x.name)}${x.params ? ` · ${esc(x.params)}` : ''}</option>`).join('')}${cur && !names.includes(cur) ? `<option selected value="${esc(cur)}">${esc(cur)} (not installed)</option>` : ''}`;
     });
   }).catch((e) => {
-    status.innerHTML = `<b>${o.enabled === false ? 'Ollama is switched off' : active() ? "Can't reach Ollama, so this phone answers instead" : "Can't reach Ollama"}</b><div class="muted small">${esc(e.message)}</div>`;
+    status.innerHTML = `<b>${!ollamaOn ? 'Ollama is switched off' : active() ? "Can't reach Ollama, so this phone answers instead" : "Can't reach Ollama"}</b><div class="muted small">${esc(e.message)}</div>`;
     el.querySelectorAll('[data-models]').forEach((sel) => { sel.outerHTML = `<input type="text" name="${sel.name}" value="${esc(sel.dataset.cur)}" placeholder="model name, e.g. qwen2.5:7b-instruct">`; });
   });
   api('/ai/log').then((rows) => {
@@ -564,7 +566,7 @@ async function data(el) {
       <label class="row"><label class="switch"><input type="checkbox" name="digest" ${dg.enabled ? 'checked' : ''}><i></i></label> Morning summary notification</label>
       <label class="f"><span>At (hour, 0–23)</span><input type="number" name="hour" min="0" max="23" value="${dg.hour}"></label>
       <div class="row end" style="grid-column:1/-1"><button type="button" class="btn soft" data-syncall>Sync everything now</button><button class="btn">Save</button></div></form></div>
-    <div class="settings-group surface pad"><h3>Backup & export</h3><p class="muted small">Everything lives on this server and is included in your Home Assistant backups (turn on backup encryption in Home Assistant). You can also download a copy locked with a passphrase — without the passphrase it can't be opened, and it can't be recovered if you forget it.</p>
+    <div class="settings-group surface pad"><h3>Backup & export</h3><p class="muted small">${window.hearthLocal ? 'This phone has the only copy of your data, so save a backup somewhere else regularly.' : 'Everything lives on this server and is included in your Home Assistant backups (turn on backup encryption in Home Assistant). You can also download a copy.'} A backup holds everything, including receipts and saved logins, and can be restored into a new Hearth. It's locked with a passphrase: without it the file can't be opened, and it can't be recovered if you forget it.</p>
       <form id="bk" class="row" style="flex-wrap:wrap"><input type="password" name="passphrase" placeholder="Backup passphrase (8+ characters)" autocomplete="new-password" minlength="8" required style="flex:1;min-width:220px"><button class="btn soft">Download encrypted backup</button></form>
       <div class="row" style="margin-top:10px"><button class="btn soft" data-csv>Export all transactions (CSV)</button></div>
       <p class="small muted" style="margin-bottom:0">The CSV export is not encrypted — keep it somewhere private.</p></div>`;
@@ -576,7 +578,7 @@ async function data(el) {
     try {
       const r = await fetch('api/backup', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token()}` }, body: JSON.stringify({ passphrase: e.target.passphrase.value }) });
       if (!r.ok) throw new Error((await r.json()).error);
-      const a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob()); a.download = `hearth-backup-${iso()}.hearth`; a.click(); e.target.reset(); toast('Encrypted backup downloaded');
+      const a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob()); a.download = `hearth-backup-${iso()}.hearth`; a.click(); e.target.reset(); state.me.last_backup = iso(); toast(window.hearthLocal ? 'Choose where to keep it' : 'Encrypted backup downloaded');
     } catch (err) { fail(err); }
     b.disabled = false; b.textContent = 'Download encrypted backup';
   };
@@ -597,18 +599,18 @@ async function appSettings(el) {
       ${admin ? '<div class="row end" style="grid-column:1/-1"><button class="btn">Save</button></div>' : '<p class="small muted" style="grid-column:1/-1">Only an admin can change these.</p>'}
     </form></div>
     <div class="settings-group surface pad" id="secbox"></div>
-    <p class="small muted">The local AI (Ollama address and models) is under <a href="#/settings/ai">Local AI</a>. The only setting left in Home Assistant is the optional network port on the add-on's Configuration tab.</p>`;
+    <p class="small muted">The local AI (Ollama address and models) is under <a href="#/settings/ai">Local AI</a>.${window.hearthLocal ? '' : " The only setting left in Home Assistant is the optional network port on the add-on's Configuration tab."}</p>`;
   if (!admin) el.querySelectorAll('#sysf select, #sysf input').forEach((x) => { x.disabled = true; });
   const sec = await api('/security');
   el.querySelector('#secbox').innerHTML = `<h3 style="margin-top:0">Security</h3>
     <ul class="small" style="margin:0 0 12px;padding-left:18px;line-height:1.6">
       <li>${sec.database ? 'Your whole database is encrypted: accounts, transactions, budgets, notes and conversations.' : '<b>The database itself could not be encrypted on this computer.</b> The log says why.'}</li>
-      <li>Bank feed access, mailbox passwords and sign-in tokens, Home Assistant and calendar logins, and receipt files are encrypted on this server (${esc(sec.encryption)}; key: ${esc(sec.key_file)}).</li>
+      <li>Bank feed access, mailbox passwords and sign-in tokens, Home Assistant and calendar logins, and receipt files are encrypted a second time (${esc(sec.encryption)}${window.hearthLocal ? '' : `; key: ${esc(sec.key_file)}`}).</li>
       <li>Passwords are stored only as scrypt hashes, and sign-ins only as hashes too.</li>
-      <li>You stay signed in on a device while you use it; ${sec.session_days} days without opening Hearth signs it out. Changing your password signs out your other devices.</li>
-      <li>${sec.https ? 'This connection is encrypted (HTTPS).' : '<b>This connection is not encrypted.</b> Use Hearth through the Home Assistant app or a secure (HTTPS) address rather than the plain network port.'}</li>
+      ${window.hearthLocal ? '' : `<li>You stay signed in on a device while you use it; ${sec.session_days} days without opening Hearth signs it out. Changing your password signs out your other devices.</li>
+      <li>${sec.https ? 'This connection is encrypted (HTTPS).' : '<b>This connection is not encrypted.</b> Use Hearth through the Home Assistant app or a secure (HTTPS) address rather than the plain network port.'}</li>`}
     </ul>
-    <div class="row"><span class="small muted">Signed in on ${sec.sessions} device${sec.sessions === 1 ? '' : 's'}</span><span class="spacer"></span><button class="btn soft small" data-signout ${sec.sessions > 1 ? '' : 'disabled'}>Sign out other devices</button></div>`;
+    <div class="row" ${window.hearthLocal ? 'hidden' : ''}><span class="small muted">Signed in on ${sec.sessions} device${sec.sessions === 1 ? '' : 's'}</span><span class="spacer"></span><button class="btn soft small" data-signout ${sec.sessions > 1 ? '' : 'disabled'}>Sign out other devices</button></div>`;
   on(el, 'click', '[data-signout]', async (e, b) => { const r = await api('/security/sign-out-others', { method: 'POST' }); toast(`Signed out ${r.ended} other device${r.ended === 1 ? '' : 's'}`); appSettings(el); });
   el.querySelector('#sysf').onsubmit = async (e) => {
     e.preventDefault(); const f = e.target;

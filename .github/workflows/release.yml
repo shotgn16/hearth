@@ -81,7 +81,7 @@ jobs:
         run: npm ci && npm test
       - name: Phone app screens, with a stand-in for the AI engines
         working-directory: mobile
-        run: npm run vendor && npm install --no-save --no-package-lock playwright@1.63.0 && npx playwright install --with-deps chromium-headless-shell && node test/device/screens.mjs
+        run: npm run vendor && npm install --no-save --no-package-lock playwright@1.63.0 && npx playwright install --with-deps chromium-headless-shell && node test/device/screens.mjs && node test/device/phone-only.mjs && npm run test:storage
 
   # ------------------------------------------------------------------ desktop installers
   desktop:
@@ -215,7 +215,7 @@ jobs:
         with: { distribution: temurin, java-version: "21" }
       - name: Prepare the app
         working-directory: mobile
-        run: npm ci && npm run sync -- android
+        run: (cd ../server && npm ci --omit=dev) && npm ci && npm run sync -- android
       - name: Signing key
         id: key
         env:
@@ -249,7 +249,7 @@ jobs:
           "$bt/aapt2" dump badging "$apk" | grep -q "versionName='$VERSION'"
           unzip -l "$apk" | grep -q "assets/public/index.html"
           # The offline AI engines (llama.cpp for GGUF, LiteRT-LM for Google AI Edge models) must be inside
-          for f in lib/arm64-v8a/libhearth_llama.so lib/arm64-v8a/libllama.so lib/arm64-v8a/libggml-cpu-android_armv8.2_1.so lib/arm64-v8a/liblitertlm_jni.so assets/public/shared/js/phone-engine.js; do
+          for f in lib/arm64-v8a/libhearth_llama.so lib/arm64-v8a/libllama.so lib/arm64-v8a/libggml-cpu-android_armv8.2_1.so lib/arm64-v8a/liblitertlm_jni.so assets/public/shared/js/phone-engine.js assets/public/hearth/server.js; do
             unzip -l "$apk" "$f" >/dev/null || { echo "::error::$f is missing from the APK"; exit 1; }
           done
           mkdir -p out && cp "$apk" "out/Hearth-$VERSION-Android.apk"
@@ -272,7 +272,7 @@ jobs:
         with: { node-version: "${{ env.NODE_VERSION }}" }
       - name: Prepare the app
         working-directory: mobile
-        run: npm ci && npm run sync -- ios
+        run: (cd ../server && npm ci --omit=dev) && npm ci && npm run sync -- ios
       - name: Build (unsigned, for sideloading)
         working-directory: mobile/ios/App
         run: |
@@ -285,6 +285,7 @@ jobs:
           /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$app/Info.plist" | grep -qx "$VERSION"
           test -f "$app/public/index.html"
           test -d "$app/Frameworks/llama.framework" || { echo "::error::llama.framework is missing from the iOS build"; exit 1; }
+          test -f "$app/public/hearth/server.js" && grep -q VaultPlugin "$app/capacitor.config.json" || { echo "::error::Hearth itself isn't inside the iOS build"; exit 1; }
           grep -q LocalAIPlugin "$app/capacitor.config.json" || { echo "::error::The AI plugin isn't registered in the iOS build"; exit 1; }
           mkdir -p Payload && cp -R "$app" Payload/ && mkdir -p ../../../out
           zip -qry "../../../out/Hearth-$VERSION-iPhone-iPad-unsigned.ipa" Payload

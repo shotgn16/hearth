@@ -1,0 +1,42 @@
+# Runs the real iPhone app in the simulator, with Hearth running by itself on the phone (no server).
+# Runs when the phone app changes on a release/** branch, or by hand from the Actions page.
+name: iPhone simulator
+
+on:
+  push:
+    branches: ["release/**"]
+    paths: ["mobile/**", "server/src/core/**", ".github/workflows/ios-simulator.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-simulator-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  simulator:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Prepare the app
+        working-directory: mobile
+        run: (cd ../server && npm ci --omit=dev) && npm ci && npm run sync -- ios
+      - name: Run it
+        run: bash mobile/test/device/ios-simulator.sh
+      - name: Result
+        if: always()
+        run: |
+          [ -f "$RUNNER_TEMP/ios.log" ] || exit 0
+          cat "$RUNNER_TEMP/ios.log" >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice title=iPhone::$(cut -c1-500 "$RUNNER_TEMP/ios.log" | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iphone-screenshots
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore

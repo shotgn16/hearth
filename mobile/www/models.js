@@ -12,7 +12,7 @@ const MOVING = ['downloading', 'waiting', 'importing', 'checking'];
 const select = (key, list, value) => `<select data-opt="${key}">${list.map(([v, l]) => `<option value="${v}" ${String(v) === String(value) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
 const toggle = (key, on, text) => `<label class="check"><input type="checkbox" data-opt="${key}" ${on ? 'checked' : ''}><span>${text}</span></label>`;
 
-export async function modelsScreen({ back, backLabel = 'Back', offline }) {
+export async function modelsScreen({ back, backLabel = 'Back', offline, onPhone }) {
   if (!ai.available()) {
     app.innerHTML = `${BRAND}<h1>AI models</h1><p class="muted">Models run in the Hearth app on a phone or tablet.</p><button class="btn soft wide" id="back">${esc(backLabel)}</button>`;
     $('#back').onclick = back; return;
@@ -32,8 +32,8 @@ export async function modelsScreen({ back, backLabel = 'Back', offline }) {
     <h2>When Hearth uses it</h2>
     <div class="note">${select('use', [['backup', "When Ollama isn't available"], ['always', 'Always, on this phone'], ['off', 'Never']], config.use)}
       <p class="small muted gap last">Ollama on a computer can usually run a larger model, which gives better answers.</p></div>
-    <h2>Away from home</h2>
-    <div class="note">${toggle('summary', config.summary, "<b>Keep a summary on this phone</b><br><span class=\"small muted\">So you can ask about your money when Hearth can't be reached: balances, this month's spending, budgets, goals and bills. It's encrypted, refreshed when you open Hearth, and deleted when you sign out or switch this off.</span>")}</div>
+    ${onPhone ? '' : `<h2>Away from home</h2>
+    <div class="note">${toggle('summary', config.summary, "<b>Keep a summary on this phone</b><br><span class=\"small muted\">So you can ask about your money when Hearth can't be reached: balances, this month's spending, budgets, goals and bills. It's encrypted, refreshed when you open Hearth, and deleted when you sign out or switch this off.</span>")}</div>`}
     <h2>Suggested models</h2><div class="seg" id="kinds">${[['all', 'All'], ['litertlm', 'Google AI Edge'], ['gguf', 'GGUF']].map(([k, l]) => `<button data-kind="${k}">${l}</button>`).join('')}</div>
     <div id="suggested" class="stack gap"></div>
     <h2>Find more models</h2>

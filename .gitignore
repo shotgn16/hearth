@@ -10,6 +10,7 @@ build/runtime/
 desktop/build/resources/
 mobile/www/vendor/
 mobile/www/shared/
+mobile/www/hearth/
 mobile/android/app/build/
 mobile/ios/App/build/
 mobile/www/icon.svg

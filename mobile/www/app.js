@@ -20,6 +20,7 @@ async function connect(address, { remember = true } = {}) {
     const { origin } = await checkServer(url);
     await ai.trust([new URL(url).origin, origin]); // this Hearth may use the phone's AI model
     if (remember) servers.remember(url);
+    localStorage.removeItem('hearth.last');
     location.replace(`${url}/`); // the server's own page takes over (sign-in, or first-time setup)
   } catch (e) {
     home({ error: explainFailure(e, url), retry: url });
@@ -34,13 +35,17 @@ function busy(text) {
 const cameFromHearth = new URLSearchParams(location.search).has('models');
 function openModels() {
   const last = servers.last();
+  if (cameFromHearth && localStorage.getItem('hearth.last') === 'phone') return modelsScreen({ back: openPhone, backLabel: 'Hearth', offline: openOffline, onPhone: true });
   return cameFromHearth && last ? modelsScreen({ back: () => connect(last.url), backLabel: 'Hearth', offline: openOffline }) : modelsScreen({ back: () => home(), offline: openOffline });
 }
 const openOffline = () => offlineScreen({ back: () => home(), models: openModels });
 
 // ---------------------------------------------------------------- the connect screen
+const vault = window.Capacitor?.Plugins?.HearthVault; // Hearth on this phone, with no server (phone-hearth.js)
+const openPhone = () => { location.href = 'hearth/index.html'; };
 function home({ error = '', retry = '' } = {}) {
   stopScanner();
+  vault?.lock().catch(() => {});
   const list = servers.all();
   app.innerHTML = `${BRAND}
     <h1>${list.length ? 'Your Hearth' : 'Connect to your Hearth'}</h1>
@@ -48,6 +53,8 @@ function home({ error = '', retry = '' } = {}) {
     ${error ? `<div class="note bad" role="alert">${esc(error)}${retry ? '<div class="row gap"><button class="btn soft" id="retry">Try again</button></div>' : ''}</div>` : ''}
     ${list.length ? `<h2>Saved</h2><ul class="list">${list.map((s) => `<li><button class="open" data-open="${esc(s.url)}"><div class="title">${esc(s.name)}</div><div class="meta">${esc(s.url)}</div></button>
       <button class="icon-btn" data-forget="${esc(s.url)}" aria-label="Remove ${esc(s.name)}">✕</button></li>`).join('')}</ul>` : ''}
+    ${vault ? `<h2>Without a server</h2><button class="btn ${list.length ? 'soft' : ''} wide" id="phone">${localStorage.getItem('hearth.phone') ? 'Open Hearth on this phone' : 'Use Hearth on this phone'}</button>
+      <p class="small muted gap">Everything is kept on this phone, encrypted, and works with no internet.</p>` : ''}
     <div id="noserver"></div>
     <h2>${list.length ? 'Add another' : 'Connect'}</h2>
     <div class="stack">
@@ -65,6 +72,7 @@ function home({ error = '', retry = '' } = {}) {
     </ol>
     <p class="small muted">Your phone needs to be on the same Wi-Fi as Hearth, or on a VPN such as Tailscale when you're out.</p>`;
   $('#scan').onclick = startScanner;
+  if (vault) $('#phone').onclick = () => { localStorage.setItem('hearth.last', 'phone'); openPhone(); };
   $('#manual').onsubmit = (e) => { e.preventDefault(); const v = $('#addr').value; if (v.trim()) connect(v); else $('#addr').focus(); };
   $('#retry')?.addEventListener('click', () => connect(retry));
   app.querySelectorAll('[data-open]').forEach((b) => { b.onclick = () => connect(b.dataset.open); });
@@ -143,6 +151,7 @@ async function start() {
     sessionStorage.setItem('hearth.launchHandled', launch);
     const a = addressFromLink(launch); if (a) return connect(a);
   }
+  if (vault && localStorage.getItem('hearth.last') === 'phone' && localStorage.getItem('hearth.phone')) return openPhone();
   const last = servers.last();
   if (last) return connect(last.url);
   home();

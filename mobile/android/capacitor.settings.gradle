@@ -7,3 +7,6 @@ project(':capacitor-app').projectDir = new File('../node_modules/@capacitor/app/
 
 include ':hearth-local-ai'
 project(':hearth-local-ai').projectDir = new File('../plugins/local-ai/android')
+
+include ':hearth-vault'
+project(':hearth-vault').projectDir = new File('../plugins/vault/android')

@@ -5,7 +5,7 @@ name: Android emulator
 on:
   push:
     branches: ["release/**"]
-    paths: ["mobile/**", "server/web/js/phone-*.js", "server/src/modules/ai/phone.js", ".github/workflows/android-emulator.yml"]
+    paths: ["mobile/**", "server/src/core/**", "server/web/js/phone-*.js", "server/src/modules/ai/phone.js", ".github/workflows/android-emulator.yml"]
   workflow_dispatch:
 
 permissions:
@@ -27,7 +27,7 @@ jobs:
         with: { distribution: temurin, java-version: "21" }
       - name: Build the app for the emulator
         working-directory: mobile
-        run: npm ci && npm run sync -- android && cd android && ./gradlew assembleDebug -PhearthAbis=x86_64 --no-daemon
+        run: (cd ../server && npm ci) && npm ci && npm run sync -- android && cd android && ./gradlew assembleDebug -PhearthAbis=x86_64 --no-daemon
       - name: Test tools
         run: (cd server && npm ci) && cd mobile && npm install --no-save --no-package-lock playwright@1.63.0
       - name: Allow hardware acceleration

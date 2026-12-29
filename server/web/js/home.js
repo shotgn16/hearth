@@ -29,12 +29,16 @@ export async function renderHome(el) {
     ? `That's about ${fmt0(perDay)} a day, after ${fmt0(f.committed)} of bills, subscriptions and planned costs already set aside.`
     : `Moving money from savings or pushing a planned cost back would cover it. Ask Hearth for options.`;
   const low = d.forecast.lowPoint;
+  // Hearth on a phone by itself: the only copy is in your pocket
+  const age = state.me.last_backup ? (Date.now() - new Date(state.me.last_backup)) / 86400000 : Infinity;
+  const backup = window.hearthLocal && age > 30 ? `<a class="attention" href="#/settings/data"><span class="n">!</span> ${state.me.last_backup ? "It's been a month since your last backup" : 'This phone has the only copy of your data. Make a backup'}</a>` : '';
   el.innerHTML = `
     <div class="hero"><p class="greet">${esc(greet)}</p><h2>${headline}</h2><p class="sub">${sub}</p></div>
     <div class="horizon">${horizon(d.forecast.daily, { low })}</div>
     <p class="muted small" style="margin:0">Next 8 weeks${low ? ` · lowest point ${fmt0(low.balance)} on ${niceDate(low.date)}` : ''}</p>
     ${d.inboxCount ? `<a class="attention" href="#/inbox"><span class="n">${d.inboxCount}</span> ${d.inboxCount === 1 ? 'thing needs' : 'things need'} a quick decision</a>`
       : `<a class="attention calm" href="#/inbox"><span>✓</span> Nothing needs you right now</a>`}
+    ${backup}
     <div class="grid2">
       <div>
         ${d.tracker?.count ? `<section style="margin-bottom:26px"><h3>Regular payments this month <a href="#/subscriptions">Tracker</a></h3>

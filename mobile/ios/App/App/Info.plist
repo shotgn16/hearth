@@ -76,6 +76,8 @@
 	</dict>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Hearth connects to your own Hearth server on your home network.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Unlock Hearth with Face ID.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Scan the QR code on Hearth's Phones &amp; devices screen to connect.</string>
 	<!-- hearth://connect?url=… opens the app and connects -->

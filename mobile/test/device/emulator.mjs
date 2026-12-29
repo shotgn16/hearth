@@ -114,7 +114,45 @@ await until(() => page.evaluate(() => { const m = document.querySelectorAll('.ms
 const off = await page.evaluate(() => [...document.querySelectorAll('.msg')].at(-1).innerText);
 ok(/13,?\d{3}/.test(off), `it knows the balance offline: ${off.replace(/\s+/g, ' ').slice(0, 200)}`);
 await shot('3-offline');
-adb('shell cmd connectivity airplane-mode disable');
+
+console.log('By itself: no server, no internet');
+await page.evaluate(() => { location.href = 'http://localhost/index.html?switch=1'; }).catch(() => {});
+await until(() => page.evaluate(() => !!document.querySelector('#phone')));
+await tap('#phone');
+await until(() => page.evaluate(() => !!document.querySelector('[data-go2=fresh]')));
+await tap('[data-go2=fresh]');
+await page.evaluate(() => { document.querySelector('[name=name]').value = 'Jack'; for (const n of ['p1', 'p2']) document.querySelector(`[name=${n}]`).value = 'a long password'; document.querySelector('form').requestSubmit(); });
+ok(await until(() => page.evaluate(() => !!document.querySelector('.shell')), 120000), `sets up in airplane mode ${await page.evaluate(() => document.querySelector('#problem')?.textContent || '')}`);
+const api = (p, body) => page.evaluate(async ([path, b]) => { const r = await fetch(`api${path}`, { method: b ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('hl_token')}` }, body: b ? JSON.stringify(b) : undefined }); return JSON.parse(await r.text()); }, [p, body]);
+const acc = (await api('/accounts'))[0].id;
+await api('/import/commit', { text: 'Date,Description,Amount\n01/12/2026,ZEBRA STORES,-23.40\n02/12/2026,NETFLIX.COM,-10.99\n', account_id: acc });
+await shot('4-by-itself');
+adb('shell am force-stop com.shotgn16.hearth'); // as when the phone kills it: nothing may be lost
+adb('shell locksettings set-pin 1234'); // so there's a screen lock to unlock with
+adb('shell am start -n com.shotgn16.hearth/.MainActivity');
+const reopen = async () => { for (let i = 0; i < 6; i++) { page = await Promise.race([open(), sleep(60000).then(() => page)]); if (await Promise.race([until(() => page.evaluate(() => !!document.querySelector('[name=password]')), 25000), sleep(30000).then(() => false)])) return true; } return false; };
+ok(await reopen(), 'after being closed it opens locked');
+const files = adb('exec-out run-as com.shotgn16.hearth sh -c "ls no_backup/hearth no_backup/hearth/data; cat no_backup/hearth/keys no_backup/hearth/data/*"');
+ok(/m\d/.test(files) && !/ZEBRA|SQLite format/.test(files), 'nothing in its files can be read');
+const unlock = async (pw) => { await page.evaluate((x) => { document.querySelector('[name=password]').value = x; document.querySelector('form').requestSubmit(); }, pw); };
+await unlock('not the password');
+ok(await until(() => page.evaluate(() => /isn't right/.test(document.querySelector('#problem')?.textContent)), 90000), 'a wrong password is refused');
+let t = Date.now(); await unlock('a long password');
+ok(await until(() => page.evaluate(() => !!document.querySelector('.shell')), 90000) && (await api('/transactions')).rows.some((x) => /ZEBRA/i.test(x.description)), `the right one opens it, with everything there (${((Date.now() - t) / 1000).toFixed(1)} s)`);
+const pin = async () => { await sleep(6000); await shot('5-pin'); adb('shell input text 1234'); adb('shell input keyevent 66'); await sleep(3000); };
+const on = page.evaluate(() => window.hearthLocal.setQuick(true).then(() => 'on', (e) => e.message)); await pin();
+const quick = await Promise.race([on, sleep(30000).then(() => 'no answer')]);
+ok(quick === 'on', `unlocking with the phone's own lock can be switched on (${quick})`);
+if (quick === 'on') {
+  await page.evaluate(() => { window.hearthLocal.lock(); }).catch(() => {}); await pin();
+  ok(await until(() => page.evaluate(() => !!document.querySelector('.shell') && window.hearthLocal.status().then((x) => x.unlocked)), 60000), 'and it opens Hearth');
+}
+adb('shell locksettings clear --old 1234');
+adb('shell cmd connectivity airplane-mode disable'); await sleep(8000);
+const web = await page.evaluate(() => window.Capacitor.Plugins.HearthVault.http({ url: 'https://huggingface.co/api/models?limit=1' }).then((r) => r.status, (e) => e.message));
+ok(web === 200, `reaches the internet for bank sync and Outlook when there is some (${web})`);
+await page.evaluate(() => { location.href = 'http://localhost/index.html?models=1'; }).catch(() => {});
+await until(() => page.evaluate(() => !!document.querySelector('[data-model]')));
 
 console.log('Removing');
 ok((await inApp('for (const id of a) await m.remove(id); return (await m.installed()).length;', models)) === 0, 'models are removed');

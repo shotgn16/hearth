@@ -131,7 +131,7 @@ test('backups need a passphrase and round-trip', async () => {
   const bad = await h.call('POST', '/api/backup/decrypt', { file: r.text, passphrase: 'wrong pass' });
   assert.equal(bad.status, 400);
   const ok = await h.call('POST', '/api/backup/decrypt', { file: r.text, passphrase: 'correct horse' });
-  assert.equal(ok.json.transactions.length, 7); // 6 imported + the jotted lunch
+  assert.equal(ok.json.tables.transactions.length, 7); // 6 imported + the jotted lunch
 });
 
 test('security headers and caching', async () => {

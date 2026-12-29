@@ -17,10 +17,12 @@ document.addEventListener('click', (e) => {
   // receipt files: fetched with your sign-in (never put in a link), then opened from memory
   const f = e.target.closest('[data-file]');
   if (f) {
-    e.preventDefault(); const w = window.open('', '_blank');
+    e.preventDefault(); const w = window.hearthLocal ? null : window.open('', '_blank');
     fetch(f.dataset.file, { headers: { Authorization: `Bearer ${token()}` } }).then(async (r) => {
       if (!r.ok) throw new Error('Could not open the file');
-      const url = URL.createObjectURL(await r.blob());
+      const blob = await r.blob();
+      if (window.hearthLocal) return window.hearthLocal.save(blob, decodeURIComponent(f.dataset.file.split('/').pop())); // the phone opens or shares it
+      const url = URL.createObjectURL(blob);
       if (w) w.location = url; else location.href = url;
       setTimeout(() => URL.revokeObjectURL(url), 120000);
     }).catch((err) => { if (w) w.close(); fail(err); });
@@ -35,7 +37,7 @@ export const inIngress = /\/api\/hassio_ingress\//.test(document.baseURI);
 // Inside the Hearth phone app (its web view adds "HearthApp" to the user agent): offer to switch servers
 // and to run AI models on the phone (phone-ai.js)
 addEventListener('hearth:signedout', () => forgetSummary());
-if ('serviceWorker' in navigator && !inIngress) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && !inIngress && !window.hearthLocal) navigator.serviceWorker.register('sw.js').catch(() => {});
 try { const th = localStorage.getItem('hl_theme'); if (th) document.documentElement.dataset.theme = th; } catch {}
 
 const ROUTES = {
@@ -174,12 +176,13 @@ async function notificationsSheet() {
 }
 
 function meSheet() {
-  const { el, close } = sheet(`<h2>${esc(state.me.user.name)}</h2><p class="muted">${esc(state.me.user.email)} · ${esc(state.me.household.name)}</p>
+  const { el, close } = sheet(`<h2>${esc(state.me.user.name)}</h2><p class="muted">${window.hearthLocal ? 'Hearth on this phone' : esc(state.me.user.email)} · ${esc(state.me.household.name)}</p>
     <div class="row">
     <button class="btn soft" data-a="theme">Light / dark</button><a class="btn soft" href="#/settings" data-close>Settings</a>${inApp ? '<button class="btn soft" data-a="switch">Switch server</button>' : ''}${phone.info ? '<button class="btn soft" data-a="models">AI models</button>' : ''}</div>
-    <div class="row end" style="margin-top:18px"><button class="btn ghost" data-a="out">Sign out</button></div>`);
+    <div class="row end" style="margin-top:18px"><button class="btn ghost" data-a="${window.hearthLocal ? 'lock' : 'out'}">${window.hearthLocal ? 'Lock Hearth' : 'Sign out'}</button></div>`);
   on(el, 'click', '[data-a]', async (e, b) => {
     if (b.dataset.a === 'models') return openModels();
+    if (b.dataset.a === 'lock') return window.hearthLocal.lock();
     if (b.dataset.a === 'switch') { location.href = `${appOrigin}/index.html?switch=1`; return; }
     if (b.dataset.a === 'out') { await api('/logout', { method: 'POST' }).catch(() => {}); setToken(null); await forgetSummary(); location.reload(); }
     if (b.dataset.a === 'theme') {

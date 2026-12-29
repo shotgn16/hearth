@@ -1,7 +1,7 @@
 // Sign-in & users — First-run setup, signing in (including Home Assistant ingress), sessions, users.
 // Each module adds its API routes here; see docs/customising.md.
 const crypto = require('crypto');
-const { q, db } = require('../../core/db');
+const { q, db, getSetting } = require('../../core/db');
 const { config } = require('../../core/config');
 const auth = require('../../core/auth');
 const { haIdentity } = require('../../core/ingress');
@@ -79,7 +79,7 @@ function routes(api) {
     sessions: auth.sessionCount(req.user.id), session_days: 30, https: req.secure || req.headers['x-forwarded-proto'] === 'https' || !!req.headers['x-ingress-path'] }));
   api.post('/security/sign-out-others', (req, res) => res.json({ ended: auth.endOtherSessions(req.user.id, req.user.token) }));
   api.get('/me', (req, res) => res.json({ user: (({ token, ...u }) => u)(req.user), household: q.get('SELECT * FROM households WHERE id=?', req.hid),
-    addon: config.isAddon, ha: require('../homeassistant/ha').available(req.hid), ha_linked: !!q.get('SELECT ha_user_id FROM users WHERE id=?', req.user.id)?.ha_user_id,
+    addon: config.isAddon, on_phone: config.onPhone, last_backup: getSetting(req.hid, 'last_backup'), ha: require('../homeassistant/ha').available(req.hid), ha_linked: !!q.get('SELECT ha_user_id FROM users WHERE id=?', req.user.id)?.ha_user_id,
     ai: (() => { const c = ai.cfg(req.hid); return { enabled: c.enabled, vision: !!c.visionModel, features: c.features }; })() }));
   // users
   api.get('/users', (req, res) => res.json(q.all('SELECT id,name,email,role,color,created_at FROM users WHERE household_id=?', req.hid)));

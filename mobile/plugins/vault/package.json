@@ -1,0 +1,14 @@
+{
+  "name": "hearth-vault",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Keeps Hearth's data encrypted on the phone, unlocks it with a fingerprint, face or password, and reaches the internet for it",
+  "license": "MIT",
+  "capacitor": {
+    "ios": { "src": "ios" },
+    "android": { "src": "android" }
+  },
+  "peerDependencies": {
+    "@capacitor/core": ">=8.0.0"
+  }
+}

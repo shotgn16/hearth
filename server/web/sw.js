@@ -1,7 +1,7 @@
 // Service worker (standalone installs only): the app shell loads offline. Your financial data is never cached on the device.
-const SHELL = 'hearth-shell-v7';
+const SHELL = 'hearth-shell-v8';
 const SHELL_FILES = ['./', 'styles.css', 'icon.svg', 'manifest.webmanifest', 'js/app.js', 'js/core.js', 'js/charts.js',
-  'js/home.js', 'js/money.js', 'js/plan.js', 'js/insights.js', 'js/more.js', 'js/settings.js', 'js/ask.js', 'js/subs.js', 'js/expenses.js', 'js/receipts.js', 'js/devices.js',
+  'js/home.js', 'js/money.js', 'js/plan.js', 'js/insights.js', 'js/more.js', 'js/settings.js', 'js/ask.js', 'js/subs.js', 'js/expenses.js', 'js/receipts.js', 'js/devices.js', 'js/this-phone.js',
   'js/phone-ai.js', 'js/phone-engine.js', 'vendor/jinja/jinja.js'];
 const ASSETS = SHELL_FILES.map((f) => new URL(f, self.registration.scope).href);
 

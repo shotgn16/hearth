@@ -23,6 +23,7 @@ const config = {
     fastModel: opts.ollama_fast_model || process.env.OLLAMA_FAST_MODEL || '',
     visionModel: opts.ollama_vision_model || process.env.OLLAMA_VISION_MODEL || '',
   },
+  onPhone: process.env.HEARTH_MODE === 'phone', // running inside the phone app, with no server (mobile/phone-server)
   autoCreateHaUsers: !!opts.auto_create_ha_users,
   publishSensors: opts.publish_sensors !== false,
   logLevel: opts.log_level || process.env.LOG_LEVEL || 'info',

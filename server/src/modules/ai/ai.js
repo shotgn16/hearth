@@ -24,7 +24,7 @@ function cfg(hid) {
     numCtx: Number(s.num_ctx) || 8192,
     keepAlive: s.keep_alive || '10m',
     temperature: s.temperature != null ? Number(s.temperature) : 0.3,
-    enabled: s.enabled !== false,
+    enabled: s.enabled !== undefined ? s.enabled !== false : !config.onPhone, // a phone by itself uses its own models unless you add Ollama
     features: { ...DEFAULT_FEATURES, ...(s.features || {}) },
     persona: s.persona || '',
   };
