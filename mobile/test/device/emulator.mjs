@@ -33,6 +33,7 @@ createServer((req, res) => {
 }).listen(8080, '127.0.0.1');
 adb('reverse tcp:8080 tcp:8080');
 
+process.on('uncaughtException', (e) => { console.log(`Error: ${String(e.message).split('\n').slice(0, 3).join(' ')}`); process.exit(1); });
 const [device] = await _android.devices();
 device.setDefaultTimeout(120000);
 const open = async () => (await device.webView({ pkg: 'com.shotgn16.hearth' }, { timeout: 120000 })).page();
@@ -44,7 +45,15 @@ const inApp = (src, a) => page.evaluate(`(async (a) => { const m = await import(
 const tap = (sel) => page.evaluate((s) => document.querySelector(s).click(), sel); // (Playwright misjudges an emulator web view's visible area)
 
 console.log('Start');
-ok(await until(() => page.evaluate(() => !!document.querySelector('#models'))), 'the app starts, and offers AI models before connecting');
+let started = false;
+for (let i = 0; i < 6 && !started; i++) { // a new emulator is slow, and may replace the web view's page while it starts
+  started = await Promise.race([until(() => page.evaluate(() => !!document.querySelector('#models')), 30000), sleep(40000).then(() => false)]);
+  if (!started) {
+    console.log('    ✗? not yet:', page.url(), await Promise.race([page.evaluate(() => `${document.readyState} native=${!!window.Capacitor?.isNativePlatform?.()} plugin=${!!window.Capacitor?.Plugins?.LocalAI} | ${document.body?.innerText.slice(0, 150)}`), sleep(5000).then(() => 'no answer')]).catch((e) => e.message));
+    page = await Promise.race([open(), sleep(60000).then(() => page)]);
+  }
+}
+ok(started, 'the app starts, and offers AI models before connecting');
 await tap('#models');
 await until(() => page.evaluate(() => !!document.querySelector('.card.best')));
 const info = await inApp('return m.info();');
