@@ -1,0 +1,68 @@
+# Opens the Android app in all the ways people do, on several Android versions, to catch screens that never load.
+name: Android starts
+
+on:
+  push:
+    branches: ["fix/**", "release/**"]
+    paths: ["mobile/**", ".github/workflows/android-starts.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: starts-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  starts:
+    name: starts (${{ matrix.api }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { api: 30, target: google_apis }
+          - { api: 34, target: google_apis }
+          - { api: 35, target: google_apis }
+          - { api: 36, target: google_apis }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - name: Build the app for the emulator
+        working-directory: mobile
+        run: (cd ../server && npm ci) && npm ci && npm run sync -- android && cd android && ./gradlew assembleDebug -PhearthAbis=x86_64 --no-daemon
+      - name: Test tools
+        run: cd mobile && npm install --no-save --no-package-lock playwright@1.63.0
+      - name: Allow hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: ${{ matrix.target }}
+          arch: x86_64
+          cores: 4
+          ram-size: 4096M
+          disk-size: 8G
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            adb install mobile/android/app/build/outputs/apk/debug/app-debug.apk
+            node mobile/test/device/starts.mjs "$RUNNER_TEMP/shots" > "$RUNNER_TEMP/starts.log" 2>&1 || (cat "$RUNNER_TEMP/starts.log"; exit 1)
+      - name: Result
+        if: always()
+        run: |
+          [ -f "$RUNNER_TEMP/starts.log" ] || exit 0
+          cat "$RUNNER_TEMP/starts.log" >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice title=Starts::$(cut -c1-420 "$RUNNER_TEMP/starts.log" | head -150 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: starts-${{ matrix.api }}
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore
