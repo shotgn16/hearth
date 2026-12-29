@@ -10,6 +10,7 @@ const { q, getSetting } = require('../../core/db');
 const { config, log } = require('../../core/config');
 const A = require('../insights/analytics');
 const T = require('./aitools');
+const phone = require('./phone');
 
 const DEFAULT_FEATURES = { auto_categorise: true, monthly_review: true, weekly_checkin: false, smart_notes: true, receipts: true, tools: true };
 
@@ -41,6 +42,8 @@ async function post(c, path, body, timeoutMs = 300000) {
 // One non-streaming chat call
 async function chat(hid, messages, { model, json = false, temperature, tools, task = 'chat', images } = {}) {
   const c = cfg(hid);
+  const onPhone = images?.length ? null : await phone.forRequest(c); // models on phones here can't look at pictures
+  if (onPhone) return askPhone(hid, onPhone, messages, { temperature: temperature ?? c.temperature, task, maxTokens: json ? 1500 : 900 });
   if (!c.enabled) throw new Error('Local AI is switched off in Settings');
   const m = model || c.model; const started = Date.now();
   if (images?.length) messages = [...messages.slice(0, -1), { ...messages.at(-1), images }];
@@ -51,6 +54,13 @@ async function chat(hid, messages, { model, json = false, temperature, tools, ta
   return data.message || { content: '' };
 }
 
+// The same, answered by the model on the phone that sent this request
+async function askPhone(hid, s, messages, { task = 'chat', ...options } = {}) {
+  const started = Date.now(), m = `${s.model} (phone)`;
+  try { const r = await phone.ask(s, messages, options); logAI(hid, task, m, started, true, `${r.tokens} tokens`); return { role: 'assistant', content: r.content }; }
+  catch (e) { logAI(hid, task, m, started, false, e.message); throw e; }
+}
+
 // Back-compat helper used by the notes parser: returns text, uses the fast model
 async function chatRaw(hid, messages, opts = {}) { return (await chat(hid, messages, { model: cfg(hid).fastModel, task: 'note', ...opts })).content; }
 
@@ -59,7 +69,7 @@ async function askJSON(hid, prompt, { model, task = 'json', system, images, temp
   const msgs = [...(system ? [{ role: 'system', content: system }] : []), { role: 'user', content: prompt }];
   for (let i = 0; i < 2; i++) {
     const out = (await chat(hid, msgs, { model, json: true, task, images, temperature })).content;
-    try { return JSON.parse(out.trim().replace(/^```(json)?|```$/g, '')); } catch { msgs.push({ role: 'assistant', content: out }, { role: 'user', content: 'That was not valid JSON. Reply with only the JSON object.' }); }
+    try { return JSON.parse(out.trim().replace(/^```(json)?|```$/g, '')); } catch { const found = phone.firstJSON(out); if (found) return found; msgs.push({ role: 'assistant', content: out }, { role: 'user', content: 'That was not valid JSON. Reply with only the JSON object.' }); }
   }
   throw new Error('The AI did not return usable data. Try a larger model or rephrase.');
 }
@@ -112,18 +122,18 @@ Expense categories: ${cats.join(', ')}.`;
 }
 
 function fullContext(hid) {
-  // Used only when the model can't call tools: give it the important numbers up front
+  // For models that can't call tools, and models on phones: the important numbers up front
   const ins = A.insights(hid);
   const part = (label, v) => `${label}: ${JSON.stringify(v)}`;
   return [
-    part('This month by category', ins.thisMonth.categories.slice(0, 12).map((c) => [c.name, c.total])),
-    part('Last 12 months income/spending', ins.months.slice(-12).map((m) => [m.month, m.income, m.spending])),
-    part('Top merchants 90 days', ins.topMerchants.map((m) => [m.merchant, m.total])),
-    part('Budgets', q.all('SELECT * FROM budgets WHERE household_id=?', hid).map((b) => A.budgetStatus(hid, b)).map((b) => [b.name, b.spent, b.amount, b.period, b.projected])),
-    part('Goals', q.all('SELECT * FROM goals WHERE household_id=?', hid).map(A.goalStatus).map((g) => [g.name, g.current_amount, g.target_amount, g.target_date, g.monthly_needed])),
+    part('This month by category [category, £]', ins.thisMonth.categories.slice(0, 12).map((c) => [c.name, c.total])),
+    part('Last 12 months [month, income, spending]', ins.months.slice(-12).map((m) => [m.month, m.income, m.spending])),
+    part('Top shops in the last 90 days [shop, £]', ins.topMerchants.map((m) => [m.merchant, m.total])),
+    part('Budgets [name, spent, limit, period, likely total by the end]', q.all('SELECT * FROM budgets WHERE household_id=?', hid).map((b) => A.budgetStatus(hid, b)).map((b) => [b.name, b.spent, b.amount, b.period, b.projected])),
+    part('Savings goals [name, saved, target, by date, needed each month]', q.all('SELECT * FROM goals WHERE household_id=?', hid).map(A.goalStatus).map((g) => [g.name, g.current_amount, g.target_amount, g.target_date, g.monthly_needed])),
     part('Subscriptions & bills', q.all(`SELECT merchant, amount, cadence, next_date FROM subscriptions WHERE household_id=? AND status='active'`, hid)),
     part('Upcoming events', q.all('SELECT title, substr(start,1,10) d, budget, estimated_cost FROM events WHERE household_id=? AND start>=? ORDER BY start LIMIT 12', hid, A.iso(new Date()))),
-    part('Forecast', A.forecast(hid, { months: 6, years: 1 }).monthly.map((m) => [m.month, m.balance])),
+    part('Forecast balance [month, £]', A.forecast(hid, { months: 6, years: 1 }).monthly.map((m) => [m.month, m.balance])),
   ].join('\n');
 }
 
@@ -162,6 +172,8 @@ async function assistant(hid, userId, { message, threadId }, emit) {
   q.run('INSERT INTO ai_chats(household_id,user_id,thread_id,role,content) VALUES(?,?,?,?,?)', hid, userId, th.id, 'user', message);
   q.run('UPDATE ai_threads SET updated_at=CURRENT_TIMESTAMP WHERE id=?', th.id);
 
+  const onPhone = await phone.forRequest(c);
+  if (onPhone) return phoneAssistant(hid, userId, th, history, message, onPhone, emit);
   let useTools = c.features.tools !== false;
   const trace = [], actions = [];
   const base = (withTools) => [{ role: 'system', content: systemPrompt(hid, userId, withTools) }, ...history, { role: 'user', content: message }];
@@ -200,9 +212,37 @@ async function assistant(hid, userId, { message, threadId }, emit) {
   return final;
 }
 
+// The same turn with a model on the person's phone. Smaller models: a shorter history, lookups asked for in plain JSON,
+// and if the model can't hold the list of lookups, the figures are given up front instead.
+async function phoneAssistant(hid, userId, th, history, message, s, emit) {
+  const c = cfg(hid), withTools = c.features.tools !== false && s.context >= 8192;
+  const trace = [], actions = [];
+  const messages = [{ role: 'system', content: systemPrompt(hid, userId, withTools) + (withTools ? `\n\n${fullContext(hid)}\n\n${phone.toolGuide(T.DEFINITIONS)}` : '') },
+    ...history.slice(-4).map((m) => ({ role: m.role, content: String(m.content || '').slice(0, 1500) })), { role: 'user', content: message }];
+  let final = '';
+  for (let step = 0; step < 5; step++) {
+    const out = (await askPhone(hid, s, messages, { temperature: c.temperature, task: 'assistant', show: true })).content;
+    const call = withTools && phone.toolCall(out, T.DEFINITIONS);
+    if (!call) { final = out; break; }
+    const label = T.describe(call.name, call.args); emit({ type: 'tool', name: call.name, label }); trace.push(label);
+    let result; try { result = await T.run(hid, userId, th.id, call.name, call.args); } catch (e) { result = { error: e.message }; }
+    if (result?.id && result.status === 'pending') { actions.push(result); emit({ type: 'action', action: result }); }
+    messages.push({ role: 'assistant', content: JSON.stringify({ tool: call.name, arguments: call.args }) },
+      { role: 'user', content: `Result of ${call.name}: ${JSON.stringify(result).slice(0, 5000)}\n\n${step >= 3 ? 'Now answer my question in normal words, using what you found.' : 'Answer my question in normal words, or look up one more thing if you need it.'}` });
+  }
+  if (!final.trim()) final = "I couldn't put an answer together this time. Try asking in a simpler way, or use a larger model.";
+  q.run('INSERT INTO ai_chats(household_id,user_id,thread_id,role,content,meta) VALUES(?,?,?,?,?,?)', hid, userId, th.id, 'assistant', final, JSON.stringify({ trace, actions: actions.map((a) => a.id) }));
+  emit({ type: 'done', content: final });
+  return final;
+}
+
+// The figures a phone keeps (if switched on) for questions away from home
+const phoneSummary = (hid, userId) => `${snapshot(hid, userId)}\n\n${fullContext(hid)}`;
+
 // ---------- features ----------
 async function aiCategorise(hid, limit = 40) {
   const c = cfg(hid);
+  if (await phone.forRequest(c)) limit = Math.min(limit, 12); // a batch a phone can answer in one go
   const cats = q.all('SELECT id, name, kind FROM categories WHERE household_id=?', hid);
   const txs = q.all('SELECT id, merchant, description, amount FROM transactions WHERE household_id=? AND category_id IS NULL ORDER BY date DESC LIMIT ?', hid, limit);
   if (!txs.length) return { updated: 0 };
@@ -355,4 +395,4 @@ async function weeklyCheckin(hid) {
   return text;
 }
 
-module.exports = { cfg, chat, chatRaw, askJSON, listModels, assistant, aiCategorise, nlSearch, nlRule, readReceipt, monthlyReview, budgetSuggestions, subscriptionReview, eventEstimate, weeklyCheckin, DEFAULT_FEATURES };
+module.exports = { cfg, phoneSummary, chat, chatRaw, askJSON, listModels, assistant, aiCategorise, nlSearch, nlRule, readReceipt, monthlyReview, budgetSuggestions, subscriptionReview, eventEstimate, weeklyCheckin, DEFAULT_FEATURES };

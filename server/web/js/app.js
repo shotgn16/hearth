@@ -1,3 +1,4 @@
+import { inApp, appOrigin, phone, initPhone, withPhone, openModels, refreshSummary, forgetSummary } from './phone-ai.js';
 import { state, api, token, setToken, loadRefs, icons, esc, sheet, toast, fail, fmt, niceDate, cat, $, on } from './core.js';
 import { renderHome, renderInbox } from './home.js';
 import { renderMoney, txSheet } from './money.js';
@@ -32,8 +33,8 @@ const app = $('#app');
 // Inside Home Assistant's ingress panel the URL is session-specific, so skip the offline service worker there
 export const inIngress = /\/api\/hassio_ingress\//.test(document.baseURI);
 // Inside the Hearth phone app (its web view adds "HearthApp" to the user agent): offer to switch servers
-const inApp = /HearthApp/.test(navigator.userAgent);
-const appOrigin = /iPhone|iPad|Macintosh/.test(navigator.userAgent) ? 'capacitor://localhost' : 'http://localhost';
+// and to run AI models on the phone (phone-ai.js)
+addEventListener('hearth:signedout', () => forgetSummary());
 if ('serviceWorker' in navigator && !inIngress) navigator.serviceWorker.register('sw.js').catch(() => {});
 try { const th = localStorage.getItem('hl_theme'); if (th) document.documentElement.dataset.theme = th; } catch {}
 
@@ -175,11 +176,12 @@ async function notificationsSheet() {
 function meSheet() {
   const { el, close } = sheet(`<h2>${esc(state.me.user.name)}</h2><p class="muted">${esc(state.me.user.email)} · ${esc(state.me.household.name)}</p>
     <div class="row">
-    <button class="btn soft" data-a="theme">Light / dark</button><a class="btn soft" href="#/settings" data-close>Settings</a>${inApp ? '<button class="btn soft" data-a="switch">Switch server</button>' : ''}</div>
+    <button class="btn soft" data-a="theme">Light / dark</button><a class="btn soft" href="#/settings" data-close>Settings</a>${inApp ? '<button class="btn soft" data-a="switch">Switch server</button>' : ''}${phone.info ? '<button class="btn soft" data-a="models">AI models</button>' : ''}</div>
     <div class="row end" style="margin-top:18px"><button class="btn ghost" data-a="out">Sign out</button></div>`);
   on(el, 'click', '[data-a]', async (e, b) => {
+    if (b.dataset.a === 'models') return openModels();
     if (b.dataset.a === 'switch') { location.href = `${appOrigin}/index.html?switch=1`; return; }
-    if (b.dataset.a === 'out') { await api('/logout', { method: 'POST' }).catch(() => {}); setToken(null); location.reload(); }
+    if (b.dataset.a === 'out') { await api('/logout', { method: 'POST' }).catch(() => {}); setToken(null); await forgetSummary(); location.reload(); }
     if (b.dataset.a === 'theme') {
       const cur = document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
       const next = cur === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = next; try { localStorage.setItem('hl_theme', next); } catch {}
@@ -223,11 +225,12 @@ async function authScreen() {
 
 async function boot() {
   if (!token()) return authScreen();
-  try { state.me = await api('/me'); } catch { return authScreen(); }
+  try { const [me] = await Promise.all([api('/me'), initPhone()]); state.me = withPhone(me); } catch { return authScreen(); }
   await loadRefs();
   shell();
   window.addEventListener('hashchange', route);
   await route();
+  refreshSummary(); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refreshSummary(); });
   api('/inbox').then((i) => setBadge(i.filter((x) => !x.soft).length)).catch(() => {});
 }
 boot();

@@ -1,13 +1,15 @@
 // Hearth phone app: find your Hearth (QR code, link or typed address), remember it, and open it.
 // Once connected, the app simply shows your Hearth — everything you see after that comes from your own server.
+//
+// It also has the screens that work without Hearth: AI models on this phone (models.js) and asking offline (offline.js).
 import { normaliseAddress, addressFromLink, explainFailure, checkServer, ServerList } from './servers.js';
+import { $, esc, app, BRAND } from './ui.js';
+import * as ai from './local-ai.js';
+import { modelsScreen } from './models.js';
+import { offlineScreen, canAsk } from './offline.js';
 
-const $ = (s, el = document) => el.querySelector(s);
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const app = $('#app');
 const servers = new ServerList(window.localStorage);
 const AppPlugin = window.Capacitor?.Plugins?.App; // deep links (hearth://connect?url=…) — present inside the app
-const BRAND = '<div class="brand"><img src="icon.svg" alt="" width="44" height="44"><span>Hearth</span></div>';
 
 // ---------------------------------------------------------------- opening a Hearth
 async function connect(address, { remember = true } = {}) {
@@ -15,7 +17,8 @@ async function connect(address, { remember = true } = {}) {
   if (!url) return home({ error: 'That doesn\'t look like an address. It\'s usually like 192.168.1.20:8484' });
   busy(`Connecting to ${url}…`);
   try {
-    await checkServer(url);
+    const { origin } = await checkServer(url);
+    await ai.trust([new URL(url).origin, origin]); // this Hearth may use the phone's AI model
     if (remember) servers.remember(url);
     location.replace(`${url}/`); // the server's own page takes over (sign-in, or first-time setup)
   } catch (e) {
@@ -27,6 +30,14 @@ function busy(text) {
   app.innerHTML = `${BRAND}<div class="note gap-lg"><span class="spin"></span>${esc(text)}</div>`;
 }
 
+// ---------------------------------------------------------------- without Hearth
+const cameFromHearth = new URLSearchParams(location.search).has('models');
+function openModels() {
+  const last = servers.last();
+  return cameFromHearth && last ? modelsScreen({ back: () => connect(last.url), backLabel: 'Hearth', offline: openOffline }) : modelsScreen({ back: () => home(), offline: openOffline });
+}
+const openOffline = () => offlineScreen({ back: () => home(), models: openModels });
+
 // ---------------------------------------------------------------- the connect screen
 function home({ error = '', retry = '' } = {}) {
   stopScanner();
@@ -37,6 +48,7 @@ function home({ error = '', retry = '' } = {}) {
     ${error ? `<div class="note bad" role="alert">${esc(error)}${retry ? '<div class="row gap"><button class="btn soft" id="retry">Try again</button></div>' : ''}</div>` : ''}
     ${list.length ? `<h2>Saved</h2><ul class="list">${list.map((s) => `<li><button class="open" data-open="${esc(s.url)}"><div class="title">${esc(s.name)}</div><div class="meta">${esc(s.url)}</div></button>
       <button class="icon-btn" data-forget="${esc(s.url)}" aria-label="Remove ${esc(s.name)}">✕</button></li>`).join('')}</ul>` : ''}
+    <div id="noserver"></div>
     <h2>${list.length ? 'Add another' : 'Connect'}</h2>
     <div class="stack">
       <button class="btn wide" id="scan">Scan the QR code</button>
@@ -56,7 +68,19 @@ function home({ error = '', retry = '' } = {}) {
   $('#manual').onsubmit = (e) => { e.preventDefault(); const v = $('#addr').value; if (v.trim()) connect(v); else $('#addr').focus(); };
   $('#retry')?.addEventListener('click', () => connect(retry));
   app.querySelectorAll('[data-open]').forEach((b) => { b.onclick = () => connect(b.dataset.open); });
-  app.querySelectorAll('[data-forget]').forEach((b) => { b.onclick = () => { servers.forget(b.dataset.forget); home(); }; });
+  app.querySelectorAll('[data-forget]').forEach((b) => { b.onclick = async () => {
+    servers.forget(b.dataset.forget);
+    if (ai.available()) { // its summary goes too
+      const s = await ai.summary().catch(() => null);
+      if (s && s.origin === new URL(b.dataset.forget).origin) await ai.clearSummary().catch(() => {});
+    }
+    home();
+  }; });
+  if (ai.available()) canAsk().catch(() => false).then((ready) => {
+    const box = $('#noserver'); if (!box) return;
+    box.innerHTML = `<h2>On this phone</h2><div class="row"><button class="btn ${ready && error ? '' : 'soft'}" id="offline" ${ready ? '' : 'hidden'}>Ask offline</button><button class="btn soft" id="models">AI models</button></div>`;
+    $('#offline').onclick = openOffline; $('#models').onclick = openModels;
+  });
 }
 
 // ---------------------------------------------------------------- QR scanner (camera + jsQR, all on the phone)
@@ -111,6 +135,8 @@ async function start() {
   if (qs.get('connect')) return connect(qs.get('connect'));
   // "Switch server" in Hearth's menu comes back here
   if (qs.has('switch')) return home();
+  // "AI models" in Hearth's menu or settings
+  if (cameFromHearth) return openModels();
   // Opened by a link when the app wasn't running — only once, not every time this page reloads
   const launch = (await AppPlugin?.getLaunchUrl?.().catch(() => null))?.url;
   if (launch && sessionStorage.getItem('hearth.launchHandled') !== launch) {

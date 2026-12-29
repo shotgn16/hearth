@@ -3,11 +3,18 @@
 const { q } = require('../../core/db');
 const ai = require('./ai');
 const aiT = require('./aitools');
+const phone = require('./phone');
 const scheduler = require('../../jobs/scheduler');
 const { wrap, err } = require('../../core/http');
 
 // Routes for signed-in users
 function routes(api) {
+  // Models on phones: see phone.js
+  api.post('/ai/phone/session', phone.open);
+  api.post('/ai/phone/result', wrap(phone.result));
+  api.get('/ai/phone/summary', (req, res) => res.json({ text: ai.phoneSummary(req.hid, req.user.id) }));
+  api.use(phone.middleware);
+
   // Streams newline-delimited JSON events: thread, tool, token, action, notice, done, error
   api.post('/ai/chat', async (req, res) => {
     res.setHeader('Content-Type', 'application/x-ndjson'); res.setHeader('Cache-Control', 'no-cache'); res.setHeader('X-Accel-Buffering', 'no');

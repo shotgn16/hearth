@@ -1,5 +1,6 @@
 import { state, api, esc, fmt, niceDate, relDay, sheet, toast, fail, on, opts, icons, loadRefs, token, iso } from './core.js';
 import { renderDevices } from './devices.js';
+import { inApp, phone, active, modelName, openModels, withPhone } from './phone-ai.js';
 
 const SECTIONS = [
   ['people', 'People & household', 'Add your partner or family, and people you spend on'],
@@ -10,7 +11,7 @@ const SECTIONS = [
   ['workflows', 'Workflows', 'When this happens, do that — automatically'],
   ['email', 'Email receipts', 'Mailboxes Hearth checks for receipts, invoices and bills'],
   ['calendars', 'Calendars', 'Google, Outlook and Exchange — kept as a local copy'],
-  ['ai', 'Local AI', 'Ollama models, what the AI does for you, activity'],
+  ['ai', 'Local AI', 'Ollama, models on your phone, what the AI does for you'],
   ['integrations', 'Integrations', 'Home Assistant, ntfy, price comparison'],
   ['data', 'Your data', 'Backup, export and sync timing'],
   ['app', 'App settings & security', 'Time zone, Home Assistant, encryption, signed-in devices'],
@@ -491,13 +492,26 @@ const FEATURES = [
   ['weekly_checkin', 'Monday check-in', 'A two-sentence heads-up about the week ahead each Monday morning.'],
   ['receipts', 'Receipt scanning', 'Read receipt photos with your vision model and match them to bank payments.'],
 ];
+// AI models on the phone in your hand (inside the Hearth phone app), or how to get them
+function onPhoneCard() {
+  if (phone.info) {
+    const name = modelName();
+    const how = { always: 'It answers whenever you use Hearth on this phone.', backup: "It answers on this phone when Ollama is off or can't be reached.", off: "It's switched off for now." }[phone.config.use];
+    return `<div class="settings-group surface pad"><h3>On this phone</h3><p style="margin-top:0">${name ? `<b>${esc(name)}</b> is ready. ${how}` : 'Download an AI model and it runs on this phone, with no internet needed.'}</p>
+      <div class="row"><button class="btn ${name ? 'soft' : ''}" data-models-screen>${name ? 'AI models and options' : 'Choose a model'}</button></div>
+      <p class="muted small" style="margin-bottom:0">Reading receipt photos and overnight jobs (filing new payments, the monthly review) still use Ollama.</p></div>`;
+  }
+  return `<div class="settings-group surface pad"><h3>On your phone</h3><p class="muted small" style="margin:0">${inApp ? 'This version of the Hearth app can\'t run AI models. Update the app to download Google AI Edge and GGUF (PocketPal) models to this phone.'
+    : 'The Hearth app for Android, iPhone and iPad can download AI models and run them on the phone itself. Open this screen there to choose one.'}</p></div>`;
+}
 async function aiSettings(el) {
   const s = await api('/settings');
   const o = s.ollama || {};
   el.innerHTML = `<div class="surface pad settings-group" id="aist"><span class="muted">Checking Ollama…</span></div>
+    ${onPhoneCard()}
     <form id="af">
     <div class="settings-group surface pad"><h3>Connection</h3><div class="kv">
-      <label class="row" style="grid-column:1/-1"><label class="switch"><input type="checkbox" name="enabled" ${o.enabled !== false ? 'checked' : ''}><i></i></label> Use local AI</label>
+      <label class="row" style="grid-column:1/-1"><label class="switch"><input type="checkbox" name="enabled" ${o.enabled !== false ? 'checked' : ''}><i></i></label> Use Ollama</label>
       <label class="f" style="grid-column:1/-1"><span>Ollama address</span><input type="text" name="url" value="${esc(o.url || '')}" placeholder="http://homeassistant.local:11434"></label>
     </div></div>
     <div class="settings-group surface pad"><h3>Models</h3><p class="muted small">Pick a model for each job. Leave a box empty to use the default — background jobs then use the chat model.</p><div class="kv">
@@ -515,6 +529,7 @@ async function aiSettings(el) {
     <div class="settings-group"><h3>Tidy up <span class="muted small">— what the AI has filed</span></h3><div class="row"><button class="btn soft" data-run>Categorise leftovers now</button><button class="btn soft" data-accept>Accept AI categories</button><button class="btn ghost" data-undo>Undo AI categories</button></div></div>
     <div class="settings-group"><h3>Recent AI activity</h3><div class="surface"><ul class="list" id="ailog"><li class="muted">Loading…</li></ul></div></div>`;
   const status = el.querySelector('#aist');
+  el.querySelector('[data-models-screen]')?.addEventListener('click', openModels);
   api('/ai/models').then((m) => {
     const names = m.models.map((x) => x.name);
     status.innerHTML = `<b>Connected to Ollama${m.version ? ` ${esc(m.version)}` : ''}</b> at ${esc(m.current.url)}<div class="muted small" style="margin-top:4px">${names.length} models installed${m.running.length ? ` · loaded now: ${m.running.map((r) => esc(r.name)).join(', ')}` : ' · none loaded right now'}</div>`;
@@ -523,7 +538,7 @@ async function aiSettings(el) {
       sel.innerHTML = `<option value="">${sel.dataset.allowNone !== undefined ? 'None (hide receipt scanning)' : 'Default'}</option>${m.models.map((x) => `<option value="${esc(x.name)}" ${x.name === cur ? 'selected' : ''}>${esc(x.name)}${x.params ? ` · ${esc(x.params)}` : ''}</option>`).join('')}${cur && !names.includes(cur) ? `<option selected value="${esc(cur)}">${esc(cur)} (not installed)</option>` : ''}`;
     });
   }).catch((e) => {
-    status.innerHTML = `<b>Can't reach Ollama</b><div class="muted small">${esc(e.message)}</div>`;
+    status.innerHTML = `<b>${o.enabled === false ? 'Ollama is switched off' : active() ? "Can't reach Ollama, so this phone answers instead" : "Can't reach Ollama"}</b><div class="muted small">${esc(e.message)}</div>`;
     el.querySelectorAll('[data-models]').forEach((sel) => { sel.outerHTML = `<input type="text" name="${sel.name}" value="${esc(sel.dataset.cur)}" placeholder="model name, e.g. qwen2.5:7b-instruct">`; });
   });
   api('/ai/log').then((rows) => {
@@ -533,7 +548,7 @@ async function aiSettings(el) {
     e.preventDefault(); const d = Object.fromEntries(new FormData(e.target));
     const features = Object.fromEntries(FEATURES.map(([k]) => [k, !!d[`f_${k}`]]));
     await api('/settings', { method: 'PUT', body: { ollama: { enabled: !!d.enabled, url: d.url || '', model: d.model || '', fast_model: d.fast_model || '', vision_model: d.vision_model ?? '', num_ctx: Number(d.num_ctx), keep_alive: d.keep_alive, temperature: Number(d.temperature), persona: d.persona || '', features } } });
-    state.me = await api('/me'); toast('Saved'); aiSettings(el);
+    state.me = withPhone(await api('/me')); toast('Saved'); aiSettings(el);
   };
   el.querySelector('[data-run]').onclick = async (e) => { e.target.disabled = true; e.target.textContent = 'Working…'; try { const r = await api('/ai/categorise', { method: 'POST', body: { limit: 60 } }); toast(`AI filed ${r.updated} of ${r.looked_at || 0}`); } catch (err) { fail(err); } e.target.disabled = false; e.target.textContent = 'Categorise leftovers now'; };
   el.querySelector('[data-accept]').onclick = async () => { const r = await api('/ai/accept-categorise', { method: 'POST' }); toast(`Accepted ${r.accepted}`); };

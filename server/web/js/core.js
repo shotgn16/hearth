@@ -2,10 +2,18 @@
 export const state = { me: null, cats: [], people: [], accounts: [], users: [], tags: [], events: [], inboxCount: 0 };
 
 export function token() { try { return localStorage.getItem('hl_token'); } catch { return null; } }
-export function setToken(t) { try { t ? localStorage.setItem('hl_token', t) : localStorage.removeItem('hl_token'); } catch {} }
+export function setToken(t) { if (!t) dispatchEvent(new Event('hearth:signedout')); try { t ? localStorage.setItem('hl_token', t) : localStorage.removeItem('hl_token'); } catch {} }
 
-export async function api(path, { method = 'GET', body, raw } = {}) {
-  const r = await fetch(`api${path}`, { method, headers: { 'Content-Type': 'application/json', ...(token() ? { Authorization: `Bearer ${token()}` } : {}) }, body: body !== undefined ? JSON.stringify(body) : undefined });
+// Requests a model on this phone may answer (inside the Hearth phone app, see phone-ai.js)
+const BY_AI = /^\/ai\/(categorise|search|rule|review|budget-suggestions|subscription-review|events\/\d+\/estimate)$/;
+export async function api(path, options = {}) {
+  if (!BY_AI.test(path)) return request(path, options);
+  const { phoneHeaders, phoneDone } = await import('./phone-ai.js');
+  const headers = await phoneHeaders();
+  try { return await request(path, { ...options, headers }); } finally { phoneDone(); }
+}
+async function request(path, { method = 'GET', body, raw, headers } = {}) {
+  const r = await fetch(`api${path}`, { method, headers: { 'Content-Type': 'application/json', ...headers, ...(token() ? { Authorization: `Bearer ${token()}` } : {}) }, body: body !== undefined ? JSON.stringify(body) : undefined });
   if (r.status === 401 && !path.startsWith('/login')) { setToken(null); location.hash = '#/'; location.reload(); throw new Error('Signed out'); }
   if (raw) return r;
   const data = await r.json().catch(() => ({}));

@@ -28,7 +28,7 @@ test('problems are explained in plain words', () => {
 
 test('checkServer recognises Hearth and nothing else', async () => {
   const ok = async () => ({ ok: true, json: async () => ({ needsSetup: false, version: '1.6.0' }) });
-  assert.deepEqual(await checkServer('http://h', { fetchImpl: ok }), { version: '1.6.0', needsSetup: false });
+  assert.deepEqual(await checkServer('http://h', { fetchImpl: ok }), { version: '1.6.0', needsSetup: false, origin: 'http://h' });
   const notHearth = async () => ({ ok: true, json: async () => ({ hello: 'world' }) });
   await assert.rejects(checkServer('http://h', { fetchImpl: notHearth }), /Not a Hearth/);
   const slow = (url, { signal }) => new Promise((resolve, reject) => signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' }))));

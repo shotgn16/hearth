@@ -1,0 +1,112 @@
+// The real Android app on an emulator, with real models from Hugging Face and a real Hearth (demo data) on the computer
+// running the emulator. See .github/workflows/android-emulator.yml.
+//
+//   adb install app-debug.apk && adb shell am start -n com.shotgn16.hearth/.MainActivity
+//   node test/device/emulator.mjs [screenshot-dir]
+import { createRequire } from 'node:module';
+import { createServer } from 'node:http';
+import { execSync, execFileSync, spawn } from 'node:child_process';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const { _android } = createRequire(import.meta.url)('playwright');
+const SERVER = resolve(dirname(fileURLToPath(import.meta.url)), '../../../server');
+const SHOTS = process.argv[2]; if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+const PORT = 18599, HEARTH = `http://10.0.2.2:${PORT}`; // the emulator's name for this computer
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let failures = 0;
+const ok = (cond, msg) => { console.log(`${cond ? '  ✓' : '  ✗'} ${msg}`); if (!cond) failures += 1; };
+const adb = (cmd) => execSync(`adb ${cmd}`, { encoding: 'utf8' });
+
+const env = { ...process.env, DATA_DIR: mkdtempSync(join(tmpdir(), 'hearth-emulator-')), PORT: String(PORT), OLLAMA_URL: 'http://127.0.0.1:9' };
+execFileSync(process.execPath, ['scripts/seed-demo.js'], { cwd: SERVER, env });
+const server = spawn(process.execPath, ['src/index.js'], { cwd: SERVER, env, stdio: ['ignore', 'inherit', 'inherit'] });
+process.on('exit', () => server.kill());
+// A stand-in for PocketPal's "Local API server", at the same address on the phone
+createServer((req, res) => {
+  if (req.url === '/v1/models') return res.end('{"data":[{"id":"borrowed"}]}');
+  res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+  for (const w of ['Hello ', 'from ', 'PocketPal']) res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: w } }] })}\n\n`);
+  res.end('data: [DONE]\n\n');
+}).listen(8080, '127.0.0.1');
+adb('reverse tcp:8080 tcp:8080');
+
+const [device] = await _android.devices();
+device.setDefaultTimeout(120000);
+const open = async () => (await device.webView({ pkg: 'com.shotgn16.hearth' }, { timeout: 120000 })).page();
+let page = await open();
+const shot = async (n) => { if (SHOTS) writeFileSync(`${SHOTS}/${n}.png`, await device.screenshot()); };
+const until = async (what, ms = 60000) => { for (const t = Date.now(); Date.now() - t < ms; await sleep(500)) { try { if (await what()) return true; } catch { /* the page is changing */ } } return false; };
+const inApp = (src, a) => page.evaluate(async ([s, x]) => { const m = await import('/local-ai.js'); return new Function('m', 'a', `return (async () => { ${s} })();`)(m, x); }, [src, a]);
+const tap = (sel) => page.evaluate((s) => document.querySelector(s).click(), sel); // (Playwright misjudges an emulator web view's visible area)
+
+console.log('Start');
+ok(await until(() => page.evaluate(() => !!document.querySelector('#models'))), 'the app starts, and offers AI models before connecting');
+await tap('#models');
+await until(() => page.evaluate(() => !!document.querySelector('.card.best')));
+const info = await inApp('return m.info();');
+console.log('   ', JSON.stringify(info));
+ok(info.gguf && info.litertlm && info.memory > 3e9 && info.free > 3e9, 'it sees the memory, storage and both engines');
+await shot('1-models');
+
+async function fetchModel(name, kind, repo, match) {
+  console.log(name);
+  const id = await inApp(`await m.setConfig({ wifiOnly: false }); const { files } = await m.files(a.repo, a.kind, 'android');
+    const f = files.find((x) => new RegExp(a.match).test(x.file)); return m.download({ ...f, name: a.name });`, { repo, kind, match, name });
+  for (const start = Date.now(); ; await sleep(2000)) {
+    const x = (await inApp('return (await m.installed()).find((i) => i.id === a);', id)) || {};
+    if (x.state === 'ready') { ok(x.size > 1e8, `downloaded and checked (${Math.round(x.size / 1e6)} MB)`); return id; }
+    if (x.state === 'error' || Date.now() - start > 15 * 60000) { ok(false, `${id}: ${x.state} ${x.error || ''}`); return null; }
+  }
+}
+const ask = (model) => inApp(`try { const c = await m.getConfig(); let pieces = 0; const r = await m.generate(await m.info(), { ...c, model: a }, [{ role: 'user', content: 'What is the capital of France?' }], { maxTokens: 200, temperature: 0.2, onText: () => { pieces += 1; } }); return { ...r, pieces }; } catch (e) { return { error: e.message, text: '' }; }`, model);
+const says = (r) => (r.error ? `ERROR ${r.error}` : `“${r.text.replace(/\s+/g, ' ').slice(0, 120)}” [${r.tokens} tokens, ${(r.tokens / (r.writeMs / 1000)).toFixed(1)}/s, ${r.backend}]`);
+const models = [];
+for (const m of [['Google AI Edge with LiteRT-LM', 'litertlm', 'litert-community/Qwen3-0.6B', '^Qwen3-0.6B.litertlm$'], ['GGUF with llama.cpp', 'gguf', 'unsloth/Qwen3.5-0.8B-GGUF', 'Q4_K_M']]) {
+  const id = await fetchModel(...m); if (!id) continue; models.push(id);
+  const r = await ask(id); ok(/paris/i.test(r.text) && r.pieces >= 2, `answers as it writes: ${says(r)}`);
+}
+console.log('PocketPal');
+const p = await ask('pocketpal'); ok(p.text === 'Hello from PocketPal', `borrows its model: ${says(p)}`);
+
+console.log('Inside Hearth');
+await inApp("await m.setConfig({ model: a, use: 'always', summary: true });", models.at(-1));
+await page.evaluate((h) => { location.href = `/index.html?connect=${encodeURIComponent(h)}`; }, HEARTH);
+ok(await until(() => page.url().startsWith(HEARTH) && page.evaluate(() => !!document.querySelector('input[type=password]'))), 'connects to Hearth');
+ok(await page.evaluate(() => !window.Capacitor?.Plugins?.LocalAI && typeof window.androidBridge === 'undefined'), "Hearth's page can't reach the app's own controls");
+await page.evaluate(() => { document.querySelector('input[type=email]').value = 'alex@demo.local'; document.querySelector('input[type=password]').value = 'demo1234'; document.querySelector('form').requestSubmit(); });
+await until(() => page.evaluate(() => !!document.querySelector('.shell')));
+await page.evaluate(() => location.reload()).catch(() => {});
+await until(() => page.evaluate(() => !!document.querySelector('.shell')));
+const seen = await page.evaluate(async () => { const m = await import(`${document.baseURI}js/phone-ai.js`); return { name: m.modelName(), active: m.active() }; });
+ok(seen.active, `Hearth sees the model on the phone (${seen.name})`);
+await page.evaluate(() => { location.hash = '#/ask/new'; });
+await until(() => page.evaluate(() => !!document.querySelector('.composer input')));
+await page.evaluate(() => { document.querySelector('.composer input').value = 'How much have we spent on groceries this month?'; document.querySelector('.composer').requestSubmit(); });
+await until(() => page.evaluate(() => !!document.querySelector('.msg.assistant:not(.pending)')), 9 * 60000);
+const answer = await page.evaluate(() => document.querySelector('.msg.assistant')?.innerText || '');
+ok(answer.length > 10 && !/Couldn't get an answer/.test(answer), `Ask Hearth is answered by the phone: ${answer.replace(/\s+/g, ' ').slice(0, 220)}`);
+await shot('2-ask-hearth');
+
+console.log('Airplane mode');
+adb('shell cmd connectivity airplane-mode enable'); await sleep(4000);
+await page.evaluate(() => { location.href = 'http://localhost/index.html'; }).catch(() => {});
+ok(await until(() => page.evaluate(() => document.querySelector('#offline')?.hidden === false && !!document.querySelector('.note.bad'))), 'Hearth is out of reach, so the app offers to ask offline');
+for (const id of models) { const r = await ask(id); ok(/paris/i.test(r.text), `${id}: ${says(r)}`); }
+const s = await inApp('return m.summary();');
+ok(/free until payday/.test(s?.text || '') && s.origin === HEARTH, 'the encrypted summary can be read by the app');
+await tap('#offline');
+await until(() => page.evaluate(() => !!document.querySelector('.composer input')));
+await page.evaluate(() => { document.querySelector('.composer input').value = 'What is our total balance?'; document.querySelector('.composer').requestSubmit(); });
+await until(() => page.evaluate(() => { const m = document.querySelectorAll('.msg'); return m.length === 2 && !document.querySelector('#ask button').disabled; }), 6 * 60000);
+const off = await page.evaluate(() => [...document.querySelectorAll('.msg')].at(-1).innerText);
+ok(/13,?\d{3}/.test(off), `it knows the balance offline: ${off.replace(/\s+/g, ' ').slice(0, 200)}`);
+await shot('3-offline');
+adb('shell cmd connectivity airplane-mode disable');
+
+console.log('Removing');
+ok((await inApp('for (const id of a) await m.remove(id); return (await m.installed()).length;', models)) === 0, 'models are removed');
+console.log(failures ? `\n${failures} check(s) failed` : '\nAll emulator checks passed');
+process.exit(failures ? 1 : 0);

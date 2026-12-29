@@ -1,6 +1,7 @@
 // Ask Hearth: streaming chat with your local model, conversation threads, a trace of what it looked up,
 // and suggestion cards you confirm before anything changes.
 import { state, api, esc, fmt0, sheet, toast, fail, on, token, icons, relDay } from './core.js';
+import { phoneHeaders, phoneDone, progress, phone, active, modelName } from './phone-ai.js';
 
 let currentThread = null;
 
@@ -34,7 +35,7 @@ export function bindActionCards(root) {
 
 // Stream an assistant turn; calls handlers as events arrive
 async function stream(body, h) {
-  const r = await fetch('api/ai/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token()}` }, body: JSON.stringify(body) });
+  const r = await fetch('api/ai/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token()}`, ...(await phoneHeaders()) }, body: JSON.stringify(body) });
   if (!r.ok || !r.body) throw new Error(`Couldn't start the chat (${r.status})`);
   const reader = r.body.getReader(); const dec = new TextDecoder(); let buf = '';
   for (;;) {
@@ -48,6 +49,7 @@ async function stream(body, h) {
   }
 }
 
+const phoneFirst = () => phone.config.use === 'always';
 const PROMPTS = [
   ['How are we doing this month?', 'Overview'], ['Where could we cut back without noticing?', 'Save'], ['Can we afford a £1,500 holiday in the spring?', 'Afford'],
   ['Should I buy a new washing machine now or wait?', 'Buy'], ['What did we spend on eating out this year compared with last?', 'Compare'], ["What's coming up in the next two weeks that will cost money?", 'Ahead'],
@@ -75,7 +77,7 @@ export async function renderAsk(el, parts) {
     }
   } else {
     chat.innerHTML = `<div class="ask-hello"><img src="icon.svg" width="44" height="44" alt=""><h2>What would you like to know?</h2>
-      <p class="muted">Answers come from your own model at home, looking things up in your real data. It can suggest budgets, goals or price watches — nothing changes until you confirm.</p>
+      <p class="muted">${active() ? (phoneFirst() ? `Answers come from ${esc(modelName())} on this phone, using your real data.` : `Answers come from your own model at home, or from ${esc(modelName())} on this phone when that isn't available.`) : 'Answers come from your own model at home, looking things up in your real data.'} It can suggest budgets, goals or price watches — nothing changes until you confirm.</p>
       <div class="chips" style="justify-content:center">${PROMPTS.map(([p]) => `<button class="chip" data-p>${esc(p)}</button>`).join('')}</div>
       <div class="quick-tools">${[['review', 'Write last month\'s review'], ['budgets', 'Suggest budgets'], ['subs', 'Check my subscriptions'], ['buy', 'Should I buy…?']].concat(state.me.ai.vision ? [['receipt', 'Scan a receipt']] : [])
         .map(([k, l]) => `<button class="btn soft small" data-tool="${k}">${l}</button>`).join('')}</div></div>`;
@@ -88,6 +90,8 @@ export async function renderAsk(el, parts) {
     const box = chat.lastElementChild, body = box.querySelector('.body'), trace = box.querySelector('.trace');
     let content = '', first = true;
     const input = el.querySelector('[name=m]'); input.disabled = true;
+    // Answers from this phone's model appear as it writes them (lookups, which are JSON, stay hidden)
+    progress.onText = (t) => { if (/^\s*([{`<]|$)/.test(t)) return; body.innerHTML = md(t); scrollTo(0, document.body.scrollHeight); };
     try {
       await stream({ message: text, thread_id: currentThread }, {
         thread: (e) => { if (!currentThread) { currentThread = e.id; history.replaceState(null, '', `#/ask/${e.id}`); } },
@@ -99,6 +103,7 @@ export async function renderAsk(el, parts) {
         done: (e) => { if (e.content) body.innerHTML = md(e.content); },
       });
     } catch (err) { body.innerHTML = `<p>${esc(err.message)}</p>`; }
+    progress.onText = null; phoneDone();
     box.classList.remove('pending'); input.disabled = false; input.focus();
     scrollTo(0, document.body.scrollHeight);
   };

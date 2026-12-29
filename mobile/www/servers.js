@@ -35,7 +35,7 @@ export function explainFailure(err, address) {
   return `Couldn't reach ${address}. Check the address, and that this phone is on the same Wi-Fi (or VPN) as Hearth.`;
 }
 
-/** Ask a Hearth server who it is. Resolves { version, needsSetup } or throws. */
+/** Ask a Hearth server who it is. Resolves { version, needsSetup, origin } or throws. */
 export async function checkServer(address, { timeoutMs = 5000, fetchImpl = fetch } = {}) {
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), timeoutMs);
@@ -44,7 +44,7 @@ export async function checkServer(address, { timeoutMs = 5000, fetchImpl = fetch
     if (!r.ok) throw new Error(`Not a Hearth server (HTTP ${r.status})`);
     const j = await r.json().catch(() => ({}));
     if (typeof j.needsSetup !== 'boolean') throw new Error('Not a Hearth server');
-    return { version: j.version, needsSetup: j.needsSetup };
+    return { version: j.version, needsSetup: j.needsSetup, origin: new URL(r.url || address).origin }; // where it answered, after any redirect
   } catch (e) {
     if (e.name === 'AbortError') throw new Error('Timed out');
     throw e;
