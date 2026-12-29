@@ -46,6 +46,7 @@ jobs:
           script: |
             adb install mobile/android/app/build/outputs/apk/debug/app-debug.apk
             adb logcat -c
+            sleep 45
             adb shell am start -n com.shotgn16.hearth/.MainActivity
             bash mobile/test/device/emulator.sh
       - name: Result
@@ -54,6 +55,7 @@ jobs:
         run: |
           [ -f "$RUNNER_TEMP/emulator.log" ] || exit 0
           grep -E '✓|✗|checks|Error' "$RUNNER_TEMP/emulator.log" | cut -c1-400 > r.txt
+          [ -f "$RUNNER_TEMP/phone.log" ] && cat "$RUNNER_TEMP/phone.log" >> r.txt
           cat r.txt >> "$GITHUB_STEP_SUMMARY"
           echo "::notice title=Emulator::$(sed 's/%/%25/g' r.txt | awk '{printf "%s%%0A", $0}')"
       - uses: actions/upload-artifact@v4
