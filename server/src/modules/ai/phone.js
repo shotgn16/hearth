@@ -94,6 +94,23 @@ function firstJSON(text) {
   }
   return null;
 }
+// Small models are careless with dates, and a lookup with a bad one finds nothing, which reads as "you spent nothing".
+// "2026-12" becomes the first or last day of that month; anything else that isn't a date is sent back to the model.
+const DATE_ARGS = /^(from|to|date|target_date|[ab]_(from|to))$/;
+function fixDates(args) {
+  const out = { ...args };
+  for (const [k, v] of Object.entries(out)) {
+    if (!DATE_ARGS.test(k)) continue;
+    if (v == null || v === '') { delete out[k]; continue; }
+    let d = String(v).trim().slice(0, 10);
+    if (/^\d{4}-\d{2}$/.test(d)) d = /(^|_)from$/.test(k) ? `${d}-01` : `${d}-${String(new Date(Date.UTC(+d.slice(0, 4), +d.slice(5), 0)).getUTCDate()).padStart(2, '0')}`;
+    const t = new Date(`${d}T12:00:00Z`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || isNaN(t) || t.toISOString().slice(0, 10) !== d) throw new Error(`"${v}" isn't a date. Write ${k} as YYYY-MM-DD.`);
+    out[k] = d;
+  }
+  return out;
+}
+
 /** The lookup a model asked for: { name, args }, or null if it wrote an answer */
 function toolCall(text, defs) {
   const j = firstJSON(text); if (!j) return null;
@@ -101,4 +118,4 @@ function toolCall(text, defs) {
   return defs.some((d) => d.function.name === name) ? { name, args: typeof args === 'object' ? args : {} } : null;
 }
 
-module.exports = { open, result, middleware, forRequest, ask, toolGuide, toolCall, firstJSON };
+module.exports = { open, result, middleware, forRequest, ask, toolGuide, toolCall, fixDates, firstJSON };

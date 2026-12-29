@@ -224,8 +224,12 @@ async function phoneAssistant(hid, userId, th, history, message, s, emit) {
     const out = (await askPhone(hid, s, messages, { temperature: c.temperature, task: 'assistant', show: true })).content;
     const call = withTools && phone.toolCall(out, T.DEFINITIONS);
     if (!call) { final = out; break; }
-    const label = T.describe(call.name, call.args); emit({ type: 'tool', name: call.name, label }); trace.push(label);
-    let result; try { result = await T.run(hid, userId, th.id, call.name, call.args); } catch (e) { result = { error: e.message }; }
+    let result;
+    try {
+      call.args = phone.fixDates(call.args);
+      const label = T.describe(call.name, call.args); emit({ type: 'tool', name: call.name, label }); trace.push(label);
+      result = await T.run(hid, userId, th.id, call.name, call.args);
+    } catch (e) { result = { error: e.message }; }
     if (result?.id && result.status === 'pending') { actions.push(result); emit({ type: 'action', action: result }); }
     messages.push({ role: 'assistant', content: JSON.stringify({ tool: call.name, arguments: call.args }) },
       { role: 'user', content: `Result of ${call.name}: ${JSON.stringify(result).slice(0, 5000)}\n\n${step >= 3 ? 'Now answer my question in normal words, using what you found.' : 'Answer my question in normal words, or look up one more thing if you need it.'}` });

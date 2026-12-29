@@ -54,6 +54,15 @@ test('Ask Hearth: the phone looks something up, then answers', async () => {
   p.close();
 });
 
+test('careless dates are repaired, or sent back to the model', async () => {
+  const asks = ['{"tool":"spending_by_category","arguments":{"from":"2026-12","to":"2026-12"}}', '{"tool":"spending_by_category","arguments":{"from":"last month","to":"2026-02-31"}}'];
+  const p = await phone((job, n) => ({ content: asks[n - 1] || 'You spent £23.40.' }));
+  await h.call('POST', '/api/ai/chat', { message: 'Groceries in December?' }, { 'X-Hearth-Phone': p.id });
+  assert.match(p.jobs[1].messages.at(-1).content, /23\.4/, '"2026-12" covers the whole month');
+  assert.match(p.jobs[2].messages.at(-1).content, /isn't a date/);
+  p.close();
+});
+
 test('suggestions still wait for a tap', async () => {
   const p = await phone((job, n) => (n === 1 ? { content: '{"tool":"propose_budget","arguments":{"name":"Food","amount":300,"period":"monthly","categories":["Supermarkets"]}}' } : { content: 'I have prepared a budget.' }));
   const ev = events(await h.call('POST', '/api/ai/chat', { message: 'Set a food budget' }, { 'X-Hearth-Phone': p.id }));
