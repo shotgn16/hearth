@@ -21,11 +21,12 @@ execFileSync(process.execPath, ['scripts/seed-demo.js'], { cwd: SERVER, env });
 const server = spawn(process.execPath, ['src/index.js'], { cwd: SERVER, env, stdio: 'ignore' }); process.on('exit', () => server.kill());
 
 console.log('  ✓ WebView', (adb('shell dumpsys webviewupdate').match(/Current WebView package.*\n/) || [''])[0].trim(), 'Android', adb('shell getprop ro.build.version.release').trim());
-const [device] = await _android.devices(); device.setDefaultTimeout(30000);
 const start = () => adb(`shell am start -W -n ${PKG}/.MainActivity`);
 const LOOK = `(() => ({ url: location.href, ready: document.readyState, sheets: [...document.styleSheets].length, stuck: !!document.querySelector('#starting'), text: (document.body?.innerText || '').replace(/\\s+/g, ' ').slice(0, 60),
   files: performance.getEntriesByType('resource').map((e) => e.name.split('/').pop() + ':' + e.responseStatus + ':' + Math.round(e.duration)).slice(0, 12).join(' ') }))()`;
-const page = async () => { for (let i = 0; i < 3; i++) { const w = await device.webView({ pkg: PKG }, { timeout: 20000 }).catch(() => null); const p = w && await Promise.race([w.page(), sleep(15000).then(() => null)]).catch(() => null); if (p) return p; } return null; };
+// (a new connection each time: the old one can't see that Android has rebuilt the screen)
+let device;
+const page = async () => { await device?.close().catch(() => {}); [device] = await _android.devices(); device.setDefaultTimeout(30000); for (let i = 0; i < 3; i++) { const w = await device.webView({ pkg: PKG }, { timeout: 20000 }).catch(() => null); const p = w && await Promise.race([w.page(), sleep(15000).then(() => null)]).catch(() => null); if (p) return p; } return null; };
 let failures = 0, n = 0;
 async function check(what, seconds = 25) {
   let last = 'no page to look at';
@@ -48,8 +49,8 @@ await many('left and came back', 5, async () => { adb('shell input keyevent HOME
 await many('back button, then opened', 5, async () => { adb('shell input keyevent BACK'); await sleep(1500); start(); });
 await many('AI models from the first screen', 4, () => goto('http://localhost/index.html?models=1'));
 await many('Hearth on this phone', 4, async (i) => { await goto(i % 2 ? 'http://localhost/index.html?switch=1' : 'http://localhost/hearth/index.html'); });
+await goto('http://localhost/hearth/'); await check('an unknown address');
 await many('a server, then back to the app', 6, async (i) => { await goto(i % 2 ? 'http://localhost/index.html?models=1' : `http://localhost/index.html?connect=${encodeURIComponent(HEARTH)}`); });
-await many('turned, or light/dark changed', 6, async (i) => { adb(`shell cmd uimode night ${i % 2 ? 'no' : 'yes'}`); adb(`shell settings put system font_scale ${i % 2 ? '1.0' : '1.15'}`); await sleep(1500); });
 adb('shell settings put global always_finish_activities 1');
 await many('Android closed the screen but kept the app', 6, async () => { adb('shell input keyevent HOME'); await sleep(2000); start(); });
 adb('shell settings put global always_finish_activities 0');

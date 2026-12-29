@@ -43,7 +43,7 @@ const openOffline = () => offlineScreen({ back: () => home(), models: openModels
 // ---------------------------------------------------------------- the connect screen
 const vault = window.Capacitor?.Plugins?.HearthVault; // Hearth on this phone, with no server (phone-hearth.js)
 let onPhone = false; // is there already a Hearth here?
-const openPhone = () => { location.href = 'hearth/index.html'; };
+const openPhone = () => { location.href = '/hearth/index.html'; };
 function home({ error = '', retry = '' } = {}) {
   stopScanner();
   vault?.lock().catch(() => {});

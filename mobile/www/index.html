@@ -6,14 +6,15 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src *">
   <meta name="color-scheme" content="light dark">
   <title>Hearth</title>
-  <link rel="stylesheet" href="app.css">
+  <!-- Full paths: the app shows this page for any address it doesn't know, whatever folder that's in -->
+  <link rel="stylesheet" href="/app.css">
 </head>
 <body>
   <main id="app">
-    <div class="brand"><img src="icon.svg" alt="" width="56" height="56"><span>Hearth</span></div>
+    <div class="brand"><img src="/icon.svg" alt="" width="56" height="56"><span>Hearth</span></div>
     <p class="muted center" id="starting">Opening Hearth…</p>
   </main>
-  <script src="vendor/jsQR.js"></script>
-  <script type="module" src="app.js"></script>
+  <script src="/vendor/jsQR.js"></script>
+  <script type="module" src="/app.js"></script>
 </body>
 </html>

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.8.1
+- Fixes the phone app getting stuck on "Opening Hearth…" when Hearth runs on the phone by itself. Nothing changes in the add-on
+
 ## 1.8.0 — on your phone, and encrypted
 - **Make a Home Assistant backup before updating.** Your database is encrypted the first time 1.8 starts, and older versions can't open it afterwards
 - **The whole database is now encrypted**, not only logins and receipts. The key is `hearth.key`, which Home Assistant backups include

@@ -20,6 +20,8 @@ const step = localStorage.getItem('check') || 'start';
     localStorage.setItem('check', 'made'); $('form').requestSubmit();
     if (!await until(() => $('.shell'))) return ok(false, `sets up with no server (${$('#problem')?.textContent || document.body.innerText.slice(0, 300)})`);
     ok(true, 'sets up with no server');
+    for (const tab of ['#/money', '#/plan', '#/more', '#/']) { $(`a[href="${tab}"]`).click(); await new Promise((r) => setTimeout(r, 1200)); }
+    ok($('.shell') && location.pathname === '/hearth/index.html', `every tab opens when tapped (${location.pathname})`);
     await api('/import/commit', { text: 'Date,Description,Amount\n01/12/2026,ZEBRA STORES,-23.40\n', account_id: (await api('/accounts'))[0].id });
     const web = await window.Capacitor.Plugins.HearthVault.http({ url: 'https://github.com/robots.txt' }).then((r) => r.status, (e) => e.message); ok(web === 200, `reaches the internet for bank sync and Outlook (${web})`);
     say({ next: 'relaunch' });

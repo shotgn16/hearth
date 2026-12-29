@@ -3,7 +3,7 @@
   "appName": "Hearth",
   "webDir": "www",
   "backgroundColor": "#1f2e28",
-  "appendUserAgent": "HearthApp/1.8.0",
+  "appendUserAgent": "HearthApp/1.8.1",
   "server": {
     "androidScheme": "http",
     "cleartext": true

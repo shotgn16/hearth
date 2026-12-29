@@ -126,6 +126,7 @@ ok(await until(() => page.evaluate(() => !!document.querySelector('.shell')), 12
 const api = (p, body) => page.evaluate(async ([path, b]) => { const r = await fetch(`api${path}`, { method: b ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('hl_token')}` }, body: b ? JSON.stringify(b) : undefined }); return JSON.parse(await r.text()); }, [p, body]);
 const acc = (await api('/accounts'))[0].id;
 await api('/import/commit', { text: 'Date,Description,Amount\n01/12/2026,ZEBRA STORES,-23.40\n02/12/2026,NETFLIX.COM,-10.99\n', account_id: acc });
+for (const tab of ['#/money', '#/plan', '#/more', '#/']) { await tap(`a[href="${tab}"]`).catch(() => {}); await sleep(1500); if (!await page.evaluate(() => !!document.querySelector('.shell')).catch(() => false)) { ok(false, `the ${tab} tab opens when tapped`); break; } if (tab === '#/') ok(true, 'every tab opens when tapped'); }
 await shot('4-by-itself');
 adb('shell am force-stop com.shotgn16.hearth'); // as when the phone kills it: nothing may be lost
 adb('shell locksettings set-pin 1234'); // so there's a screen lock to unlock with

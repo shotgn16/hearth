@@ -2,7 +2,7 @@
 export const $ = (s, el = document) => el.querySelector(s);
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const app = $('#app');
-export const BRAND = '<div class="brand"><img src="icon.svg" alt="" width="44" height="44"><span>Hearth</span></div>';
+export const BRAND = '<div class="brand"><img src="/icon.svg" alt="" width="44" height="44"><span>Hearth</span></div>';
 
 export function toast(msg, ms = 3500) {
   document.querySelector('.toast')?.remove();

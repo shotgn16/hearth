@@ -9,6 +9,12 @@ on the add-on page. That file is a shorter version of this one.
 
 ## [Unreleased]
 
+## [1.8.1] – 2026-12-29
+
+### Fixed
+- **Phone app, Hearth on this phone:** tapping a tab or link left an unstyled "Opening Hearth…" screen. Nothing saved on
+  the phone was affected.
+
 ## [1.8.0] – 2026-12-29
 
 ### Added

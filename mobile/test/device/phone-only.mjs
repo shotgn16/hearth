@@ -80,7 +80,8 @@ await page.addInitScript(() => {
 await ctx.route('**/*', (route) => {
   const u = new URL(route.request().url());
   if (u.origin !== 'http://localhost') { outside.push(u.href); return route.abort(); }
-  const p = join(WWW, decodeURIComponent(u.pathname.replace(/\/$/, '/index.html')));
+  // Like the app's own page server: any address without a file name gets the app's FIRST page, whatever its folder
+  const p = join(WWW, /\.\w+$/.test(u.pathname) ? decodeURIComponent(u.pathname) : 'index.html');
   return existsSync(p) ? route.fulfill({ body: readFileSync(p), contentType: { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png' }[extname(p)] }) : route.fulfill({ status: 404 });
 });
 page.on('pageerror', (e) => errors.push(e.message));
@@ -124,6 +125,20 @@ await page.click('[data-do=password]'); await page.fill('[name=old]', 'a long pa
 ok(await until(() => page.evaluate(() => !document.querySelector('.sheet'))), 'the password can be changed');
 await Promise.all([page.waitForNavigation(), page.click('[data-do=lock]')]); await shell();
 ok(V.unlocked, 'locks, and opens again with a fingerprint');
+
+console.log('Tapping through it');
+const lost = [];
+for (const tab of await page.$$eval('.tabbar a, nav a', (l) => [...new Set(l.filter((a) => a.offsetParent).map((a) => a.getAttribute('href')))])) {
+  await page.click(`a[href="${tab}"]:visible`); await page.waitForTimeout(600);
+  if (!await page.$('.shell') || !page.url().endsWith(tab)) { lost.push(tab); await page.goto('http://localhost/hearth/index.html'); await shell(); }
+}
+await page.goto('http://localhost/hearth/'); ok(await until(async () => /hearth\/index\.html/.test(page.url()) || !!await page.$('#phone')), 'an unknown address restarts the app instead of leaving a dead screen');
+await page.goto('http://localhost/hearth/index.html'); if (!V.unlocked) await page.waitForSelector('[name=password]'); await shell();
+ok(!lost.length, `every tab opens when tapped${lost.length ? `; these don't: ${lost.join(' ')}` : ''}`);
+const more = async () => { await page.click('a[href="#/more"]:visible'); await page.waitForSelector('#view [data-go="#/settings"]'); };
+await more(); const links = await page.$$eval('#view [data-go]', (l) => l.map((x) => x.dataset.go)); let bad = 0;
+for (const l of links) { await page.click(`#view [data-go="${l}"]`); await page.waitForTimeout(400); if (!await page.$('.shell') || !page.url().endsWith(l)) bad++; await more(); }
+ok(links.length > 3 && !bad, `so does everything under More (${links.length} links${bad ? `, ${bad} lost` : ''})`);
 
 console.log('Without internet, and with it');
 V.online = false;
