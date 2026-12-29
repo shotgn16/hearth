@@ -10,6 +10,7 @@
     "cli": "node bin/hearth-server.js"
   },
   "dependencies": {
+    "better-sqlite3-multiple-ciphers": "^13.2.0",
     "express": "^5.3.0",
     "httpntlm": "^1.8.13",
     "imapflow": "^2.10.0",

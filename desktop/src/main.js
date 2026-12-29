@@ -247,6 +247,7 @@ async function smokeTest() {
     const st = await server.start({ port, host: '127.0.0.1', dataDir, timezone: 'UTC' });
     const page = await (await fetch(`http://127.0.0.1:${port}/`)).text();
     if (!/<base href="\/">/.test(page)) throw new Error('web app missing');
+    if (fs.readFileSync(path.join(dataDir, 'hearth.db')).subarray(0, 15).toString('latin1') === 'SQLite format 3') throw new Error('the database is not encrypted');
     console.log(`SMOKE OK: Hearth ${st.version} on ${process.platform}-${process.arch} (node ${paths.node})`);
     await server.stop();
     app.exit(0);

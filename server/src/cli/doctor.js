@@ -14,7 +14,7 @@ async function run(a, r) {
   try { fs.mkdirSync(dataDir, { recursive: true }); fs.accessSync(dataDir, fs.constants.W_OK); add('Data folder', true, `${dataDir} (writable)`); }
   catch (e) { add('Data folder', false, `${dataDir} is not writable (${e.code})`); }
   if (fs.existsSync(path.join(dataDir, 'hearth.db')) && !fs.existsSync(path.join(dataDir, 'hearth.key')) && !process.env.HEARTH_SECRET_KEY) {
-    add('Encryption key', false, 'hearth.db exists but hearth.key is missing — saved bank and mailbox logins will need reconnecting');
+    add('Encryption key', false, 'hearth.db exists but hearth.key is missing — the database cannot be opened without it; put back the key from the same backup');
   }
 
   const port = Number(a.port || process.env.PORT) || 8484;

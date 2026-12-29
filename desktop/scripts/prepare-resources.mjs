@@ -92,6 +92,13 @@ async function nodeRuntime(version, plat, arch, destDir) {
 }
 
 // ---------------------------------------------------------------- the server
+const DATABASE = path.join('node_modules', 'better-sqlite3-multiple-ciphers');
+function keepOwnDatabase(server, plat, arch) {
+  const dir = path.join(server, DATABASE), mine = `${plat}-${arch}.node`;
+  for (const d of ['deps', 'src']) fs.rmSync(path.join(dir, d), { recursive: true, force: true }); // only for compiling it
+  for (const f of fs.readdirSync(path.join(dir, 'prebuilds'))) if (f !== mine) fs.rmSync(path.join(dir, 'prebuilds', f));
+  if (!fs.existsSync(path.join(dir, 'prebuilds', mine))) throw new Error(`The encrypted database has no build for ${plat}-${arch}`);
+}
 function stageServer() {
   const staged = path.join(CACHE, 'server');
   fs.rmSync(staged, { recursive: true, force: true });
@@ -106,11 +113,12 @@ function stageServer() {
   const findLinks = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isSymbolicLink()) links.push(p); else if (e.isDirectory()) findLinks(p); } };
   findLinks(staged);
   if (links.length) throw new Error(`Symbolic links found — the bundled server must be plain files:\n${links.join('\n')}`);
-  // Nothing native may sneak in: the same files must work on every platform
+  // Only the encrypted-database library may have native parts: it carries a ready-made one for every platform,
+  // and keepOwnDatabase() leaves just the right one in each download
   const native = [];
-  const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (/\.node$/.test(e.name)) native.push(p); } };
+  const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (/\.node$/.test(e.name) && !p.includes(path.join(DATABASE, 'prebuilds'))) native.push(p); } };
   walk(path.join(staged, 'node_modules'));
-  if (native.length) throw new Error(`Native modules found — the bundled server must be pure JavaScript:\n${native.join('\n')}`);
+  if (native.length) throw new Error(`Native modules found — the bundled server must otherwise be pure JavaScript:\n${native.join('\n')}`);
   return staged;
 }
 
@@ -147,6 +155,7 @@ for (const arch of archs) {
   fs.rmSync(dir, { recursive: true, force: true });
   await nodeRuntime(version, platform, arch, path.join(dir, 'runtime'));
   fs.cpSync(staged, path.join(dir, 'server'), { recursive: true });
+  keepOwnDatabase(path.join(dir, 'server'), platform, arch);
   fs.mkdirSync(path.join(dir, 'winsw'), { recursive: true }); // electron-builder expects the folder on every platform
   if (platform === 'win32') {
     const exe = await download(WINSW.url, path.join(CACHE, `WinSW-${WINSW.version}-x64.exe`));

@@ -4,12 +4,13 @@
 #
 #   docker build -t hearth ./server            docker run -p 8484:8484 -v ./data:/data hearth
 #
-# Hearth's packages are pure JavaScript, so they're installed once on the build machine's own platform
-# (no slow emulation) and copied onto the Node.js image for each target architecture.
+# Hearth's packages are JavaScript, plus one with ready-made builds for every platform (the encrypted database). So they're
+# installed once on the build machine's own platform (no slow emulation) and copied onto the image for each architecture.
 FROM --platform=$BUILDPLATFORM node:22-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
+RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force \
+ && cd node_modules/better-sqlite3-multiple-ciphers && rm -rf deps src && cd prebuilds && ls | grep -v linuxmusl | xargs rm
 
 FROM node:22-alpine
 ARG VERSION=dev

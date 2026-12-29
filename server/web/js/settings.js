@@ -602,6 +602,7 @@ async function appSettings(el) {
   const sec = await api('/security');
   el.querySelector('#secbox').innerHTML = `<h3 style="margin-top:0">Security</h3>
     <ul class="small" style="margin:0 0 12px;padding-left:18px;line-height:1.6">
+      <li>${sec.database ? 'Your whole database is encrypted: accounts, transactions, budgets, notes and conversations.' : '<b>The database itself could not be encrypted on this computer.</b> The log says why.'}</li>
       <li>Bank feed access, mailbox passwords and sign-in tokens, Home Assistant and calendar logins, and receipt files are encrypted on this server (${esc(sec.encryption)}; key: ${esc(sec.key_file)}).</li>
       <li>Passwords are stored only as scrypt hashes, and sign-ins only as hashes too.</li>
       <li>You stay signed in on a device while you use it; ${sec.session_days} days without opening Hearth signs it out. Changing your password signs out your other devices.</li>

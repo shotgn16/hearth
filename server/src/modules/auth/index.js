@@ -1,7 +1,7 @@
 // Sign-in & users — First-run setup, signing in (including Home Assistant ingress), sessions, users.
 // Each module adds its API routes here; see docs/customising.md.
 const crypto = require('crypto');
-const { q } = require('../../core/db');
+const { q, db } = require('../../core/db');
 const { config } = require('../../core/config');
 const auth = require('../../core/auth');
 const { haIdentity } = require('../../core/ingress');
@@ -75,7 +75,7 @@ function publicRoutes(api) {
 // Routes for signed-in users
 function routes(api) {
   api.post('/logout', (req, res) => { auth.endSession(req.user.token); res.json({ ok: true }); });
-  api.get('/security', (req, res) => res.json({ encryption: 'AES-256-GCM', key_file: process.env.HEARTH_SECRET_KEY ? 'environment variable' : 'hearth.key in the data folder',
+  api.get('/security', (req, res) => res.json({ encryption: 'AES-256-GCM', database: db.encrypted !== false, key_file: process.env.HEARTH_SECRET_KEY ? 'environment variable' : 'hearth.key in the data folder',
     sessions: auth.sessionCount(req.user.id), session_days: 30, https: req.secure || req.headers['x-forwarded-proto'] === 'https' || !!req.headers['x-ingress-path'] }));
   api.post('/security/sign-out-others', (req, res) => res.json({ ended: auth.endOtherSessions(req.user.id, req.user.token) }));
   api.get('/me', (req, res) => res.json({ user: (({ token, ...u }) => u)(req.user), household: q.get('SELECT * FROM households WHERE id=?', req.hid),

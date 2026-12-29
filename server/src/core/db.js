@@ -1,12 +1,12 @@
-// SQLite database (Node's built-in node:sqlite — no native build step, all data in one local file)
-const { DatabaseSync } = require('node:sqlite');
+// SQLite database: all data in one local, encrypted file (see database.js)
 const path = require('path');
 const fs = require('fs');
 
 const { config } = require('./config');
+const { openDatabase } = require('./database');
 const DATA_DIR = config.dataDir;
 fs.mkdirSync(DATA_DIR, { recursive: true });
-const db = new DatabaseSync(path.join(DATA_DIR, 'hearth.db'));
+const db = openDatabase(path.join(DATA_DIR, 'hearth.db'));
 db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
 
 const SCHEMA = `

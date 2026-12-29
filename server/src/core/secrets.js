@@ -1,9 +1,10 @@
-// Encryption at rest for everything that would let someone into your accounts or read your documents:
-// bank feed access, mailbox passwords and sign-in tokens, Home Assistant / ntfy / calendar logins, and receipt files.
+// Encryption at rest. The whole database is encrypted (database.js). On top of that, everything that would let someone
+// into your accounts is encrypted again inside it: bank feed access, mailbox passwords and sign-in tokens, Home
+// Assistant / ntfy / calendar logins. Receipt files are encrypted too.
 //
 // AES-256-GCM (authenticated: tampering is detected). The 256-bit key lives in its own file, hearth.key, next to the
-// database (readable only by Hearth), or in the HEARTH_SECRET_KEY environment variable. A copy of hearth.db on its
-// own reveals none of these secrets. Values written before encryption existed are upgraded on start-up.
+// database (readable only by Hearth), or in the HEARTH_SECRET_KEY environment variable. Without it the database can't
+// be opened, so keep them together. Values written before encryption existed are upgraded on start-up.
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
@@ -23,8 +24,12 @@ function loadKey() {
   try {
     const k = Buffer.from(fs.readFileSync(KEY_FILE, 'utf8').trim(), 'base64');
     if (k.length === 32) { try { fs.chmodSync(KEY_FILE, 0o600); } catch { /* read-only fs */ } return k; }
-    log.error('hearth.key is damaged — secrets saved with it cannot be read; reconnect bank feeds and mailboxes');
+    log.error('hearth.key is damaged');
   } catch { /* first start */ }
+  // Never make a new key for a database that needs the old one
+  const db = path.join(config.dataDir, 'hearth.db');
+  let head = ''; try { head = fs.readFileSync(db).subarray(0, 15).toString('latin1'); } catch { /* no database yet */ }
+  if (head && head !== 'SQLite format 3') throw new Error('hearth.key is missing or damaged, and hearth.db can\'t be opened without it. Put back the hearth.key that was saved with it, for example from the same backup.');
   const k = crypto.randomBytes(32);
   fs.writeFileSync(KEY_FILE, k.toString('base64'), { mode: 0o600 });
   log.info('Created encryption key (hearth.key)');
@@ -35,6 +40,7 @@ const KEY = loadKey();
 const sub = (label) => crypto.createHmac('sha256', KEY).update(label).digest();
 const DATA_KEY = sub('hearth:data:v1');
 const SIGN_KEY = sub('hearth:sign:v1');
+const databaseKey = () => sub('hearth:db:v1').toString('hex');
 
 const isEncrypted = (v) => typeof v === 'string' && v.startsWith(PREFIX);
 
@@ -99,5 +105,5 @@ function decryptWithPassphrase(json, passphrase) {
 // Session tokens are stored only as keyed hashes, so the database never holds a usable sign-in
 const hashToken = (t) => crypto.createHmac('sha256', SIGN_KEY).update(String(t)).digest('hex');
 
-module.exports = { encrypt, decrypt, isEncrypted, encryptBuffer, decryptBuffer, writeFileEncrypted, readFileDecrypted,
+module.exports = { databaseKey, encrypt, decrypt, isEncrypted, encryptBuffer, decryptBuffer, writeFileEncrypted, readFileDecrypted,
   encryptWithPassphrase, decryptWithPassphrase, hashToken, KEY_FILE };

@@ -88,7 +88,9 @@ jobs:
         run: |
           docker run -d --name hearth -p 8484:8484 "${{ steps.v.outputs.addon }}:${{ steps.v.outputs.version }}"
           for i in $(seq 1 30); do
-            if curl -fs http://localhost:8484/api/status; then echo; curl -fs http://localhost:8484/ | grep -q '<base href' && echo "Web app OK" && exit 0; fi
+            if curl -fs http://localhost:8484/api/status; then echo; curl -fs http://localhost:8484/ | grep -q '<base href' && echo "Web app OK" || exit 1
+              [ "$(docker exec hearth head -c 15 /data/hearth.db | tr -d '\0')" != "SQLite format 3" ] || { echo '::error::The database is not encrypted'; docker logs hearth; exit 1; }
+              echo "Database encrypted"; exit 0; fi
             sleep 2
           done
           docker logs hearth; exit 1
