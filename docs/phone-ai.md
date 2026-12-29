@@ -8,6 +8,8 @@ It works in the **Hearth app** (1.7 or newer, with Hearth itself on 1.7 or newer
 
 ## Getting a model
 
+<img src="images/phone-ai-models.jpg" alt="The AI models screen" width="260">
+
 1. Open the Hearth app on Wi-Fi, tap your initial (top right) → **AI models**. (Also in **Settings → Local AI**, and on the app's connect screen.)
 2. Download the one marked **Best for this phone**. It's put to use when it's ready.
 3. Tap **Try it** to see how fast it runs.
